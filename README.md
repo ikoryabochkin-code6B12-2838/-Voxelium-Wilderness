@@ -1,25 +1,36 @@
 # VOXELIUM: WILDERNESS
 
-An episodic open-world survival game built with **Unreal Engine 5** for Windows.
+An episodic first-person survival game for Windows, developed through a remote GitHub workflow.
 
 > One connected world. New regions, systems, and challenges unlock as development progresses.
 
-## Current direction
+## Current technical direction
 
 - **Genre:** first-person survival / exploration / base building
-- **Engine:** Unreal Engine 5
-- **Platform:** Windows
-- **Visual target:** realistic 3D environments with scalable graphics
+- **Desktop platform:** Windows x64
+- **3D renderer:** Three.js with a WebGL2 baseline; WebGPU will be evaluated as an optional future path
+- **Desktop shell:** Electron
+- **Build system:** Vite + electron-builder + GitHub Actions
+- **Visual target:** high-quality natural environments, physically based materials, custom shaders, atmospheric lighting, and scalable performance
 - **World structure:** one connected world that expands through episodes
-- **Launcher:** separate project in the `Voxelium` repository
-- **Authentication:** Steam integration is planned; no credentials are stored by this game
+- **Launcher:** separate project in the Voxelium repository
+
+## Current prototype
+
+The repository now contains the first remote-built Windows prototype:
+
+- Procedural forest terrain and vegetation
+- Atmospheric sky, fog, directional sunlight, and soft shadows
+- First-person camera with WASD movement and mouse look
+- Electron desktop shell
+- GitHub Actions workflow for building a Windows installer
+
+This is an early visual and technical foundation, not a finished game. The forest currently uses generated placeholder geometry. Production-quality environment assets, sound, animation, and gameplay systems will be added and tested in later milestones.
 
 ## Episode 1 — Forest Survival
 
-The first playable prototype focuses on a small, polished slice of the world:
-
-1. Explore a forest, clearings, riverbanks, and a starting area.
-2. Gather basic materials such as wood and stone.
+1. Explore a forest, clearings, and riverbanks.
+2. Gather wood, stone, and other basic materials.
 3. Find food and clean water.
 4. Craft simple tools.
 5. Build a first shelter.
@@ -31,24 +42,19 @@ The first playable prototype focuses on a small, polished slice of the world:
 - **Episode 3 — The Abandoned Reach:** abandoned structures, exploration, and rare materials.
 - **Episode 4 — Lost Island:** tropical wilderness, coastal exploration, and new survival systems.
 
-All episodes are planned as regions of the same world, not separate save games. The exact world layout and progression will be designed as the prototype develops.
+All episodes are planned as regions of the same world, not separate save games.
 
-## Development status
+## Remote development
 
-**Pre-production / prototype planning.** This repository currently contains project documentation. The Unreal project and playable systems still need to be created and tested in Unreal Editor on Windows.
+The owner does not need to install a game engine or build tools locally. Source changes are stored in GitHub. GitHub Actions runs on a Windows runner and uploads the generated installer as a workflow artifact.
 
-## Getting started
-
-1. Install a supported Unreal Engine 5 version through the Epic Games Launcher.
-2. Create/open the Unreal project for this repository in Unreal Editor.
-3. Start with the Episode 1 forest prototype.
-4. Keep generated build products and large binary assets out of Git where possible; use Git LFS for assets that need version control.
+A successful cloud build confirms packaging only; it does not replace testing on the target PC and GPU. See [Remote development](docs/REMOTE-DEVELOPMENT.md).
 
 ## Design principles
 
 - Build a small, playable experience before expanding the world.
-- Keep graphics scalable from lower settings to high-end presets.
-- Prefer readable survival systems over unnecessary complexity.
+- Prioritize visual quality while keeping graphics scalable.
+- Profile performance instead of promising a fixed frame rate.
 - Add features episode by episode without breaking existing saves.
 
 See [Episode roadmap](docs/EPISODES.md) and [Technical plan](docs/TECHNICAL-PLAN.md).
