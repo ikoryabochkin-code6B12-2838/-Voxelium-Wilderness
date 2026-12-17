@@ -50,7 +50,6 @@ function openDialogue(npc){
  else {objectiveTitle.textContent="Вернись к Мире";objectiveText.textContent="Элиас упомянул старую сторожку и странный свет."}
 }
 document.querySelector("#dialogue-continue").addEventListener("click",()=>{dialogue.classList.remove("visible");dialogueOpen=false;if(playing)renderer.domElement.requestPointerLock()});
-document.querySelector("#inventory-close").addEventListener("click",()=>{inventoryOpen=false;inventoryPanel.classList.remove("visible");if(playing)renderer.domElement.requestPointerLock()});
 
 const keys=new Set();let playing=false,yaw=0,pitch=-.06;const velocity=new THREE.Vector3(),move=new THREE.Vector3(),clock=new THREE.Clock();
 document.querySelector("#enter").addEventListener("click",()=>{playing=true;intro.classList.add("hidden");hud.classList.add("visible");cross.classList.add("visible");renderer.domElement.requestPointerLock()});
