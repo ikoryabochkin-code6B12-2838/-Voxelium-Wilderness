@@ -1,56 +1,63 @@
 # Technical plan
 
-## Engine and platform
+## Architecture
 
-- Unreal Engine 5
-- Windows development and target platform
-- Blueprint-first prototype; introduce C++ for systems that benefit from it
-- First-person camera
+- Three.js for real-time 3D rendering.
+- WebGL2 as the stable initial renderer for desktop compatibility.
+- Evaluate Three.js WebGPU renderer after the baseline is stable.
+- Electron for the Windows desktop application.
+- Vite for bundling and electron-builder for Windows packaging.
+- GitHub Actions Windows runners for remote builds.
 
 ## Visual direction
 
-Target a realistic natural environment while keeping performance scalable.
+The target is a detailed, atmospheric wilderness rather than a low-detail or voxel look.
 
-Potential UE features to evaluate in the actual project:
-- Lumen for dynamic global illumination and reflections
-- Nanite for suitable high-detail environment meshes
-- Virtual Shadow Maps
-- Volumetric fog and atmospheric effects
-- Niagara for rain, leaves, and ambient particles
-- Material instances and post-process settings
+Planned visual systems:
+- Physically based materials with roughness, normal, and detail maps.
+- Custom GLSL/TSL shaders for terrain, foliage, water, and atmosphere.
+- High-quality directional lighting and cascaded/filtered shadow approaches where supported.
+- Atmospheric fog, sky scattering approximation, color grading, and post-processing.
+- Dense but optimized vegetation using instancing and level-of-detail.
+- Quality presets with scalable shadow resolution, foliage density, render scale, and effects.
 
-These features must be profiled on the target hardware. Provide Low, Medium, High, and Epic/Cinematic scalability presets where practical. Do not assume every feature is suitable for every device.
+Do not assume every effect is supported or performant on every GPU. The final settings must be profiled on target hardware. Maximum visual quality does not imply a guaranteed frame rate.
 
-## First prototype systems
+## Current prototype systems
 
-1. Player movement and camera
-2. Interactable resource objects
-3. Inventory data model and UI
-4. Basic gathering
-5. Starter crafting
-6. Shelter placement
-7. Save/load
-8. Day/night cycle
-9. Basic weather presentation
+1. Procedural rolling terrain with vertex colors.
+2. Procedural forest canopy and understory.
+3. Instanced grass.
+4. Atmospheric sky and fog.
+5. Directional sunlight and shadows.
+6. First-person camera and basic desktop controls.
+7. Electron Windows application shell.
 
-## Suggested content layout
+## Gameplay milestones
 
-- Content/VOXELIUM/Core
-- Content/VOXELIUM/Characters
-- Content/VOXELIUM/Environment/Forest
-- Content/VOXELIUM/Items
-- Content/VOXELIUM/UI
-- Content/VOXELIUM/Audio
-- Content/VOXELIUM/Maps/Episode01_Forest
+1. Interactable resource objects.
+2. Gathering and inventory.
+3. Starter crafting.
+4. Shelter placement.
+5. Save/load.
+6. Day/night cycle and weather.
+7. Audio and environmental ambience.
+
+## Content roadmap
+
+- Replace placeholder procedural tree and ground meshes with optimized production assets.
+- Add terrain texture layers, rocks, roots, fallen logs, flowers, and water.
+- Add a first-person character rig and animation.
+- Build a compact polished Episode 1 play area before expanding world size.
+
+## Remote build workflow
+
+GitHub Actions installs dependencies on a Windows runner, builds the Vite app, packages Electron, and uploads the Windows installer. A successful build validates packaging, not runtime performance. The installer must eventually be tested on the target PC.
 
 ## Repository practices
 
-- Commit source files and project configuration.
-- Use Git LFS for large binary assets that must be versioned.
-- Do not commit packaged builds, DerivedDataCache, Intermediate, Saved, or local editor data.
+- Commit source files and configuration.
+- Keep generated build products and node_modules out of Git.
+- Use Git LFS for large binary assets if needed.
 - Keep the launcher in its own repository.
-- Record the exact Unreal Engine version once the project is created.
-
-## Steam
-
-Steam sign-in is a planned integration, not part of the first gameplay prototype. Use the official Steamworks/Online Subsystem flow and validate identity server-side when online services are introduced. Never ask players to enter their Steam password into the game.
+- Do not store credentials or API keys in source files.
