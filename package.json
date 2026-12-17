@@ -1,8 +1,54 @@
 {
-  "name":"voxelium-wilderness","version":"0.1.0","private":true,
-  "description":"VOXELIUM: WILDERNESS Windows prototype","main":"app/main.cjs",
-  "scripts":{"dev":"vite --host 127.0.0.1","electron:dev":"wait-on http://127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .","app:dev":"concurrently -k npm:dev npm:electron:dev","build":"vite build","dist:win":"npm run build && electron-builder --win nsis"},
-  "dependencies":{"three":"^0.180.0"},
-  "devDependencies":{"concurrently":"^9.2.1","cross-env":"^10.1.0","electron":"^39.2.7","electron-builder":"^26.0.12","vite":"^7.2.2","wait-on":"^8.0.4"},
-  "build":{"appId":"com.voxelium.wilderness","productName":"VOXELIUM Wilderness","asar":true,"directories":{"output":"release"},"files":["dist/**/*","app/**/*","package.json"],"win":{"target":[{"target":"nsis","arch":["x64"]}]},"nsis":{"oneClick":false,"allowToChangeInstallationDirectory":true,"createDesktopShortcut":true,"createStartMenuShortcut":true}}
+  "name": "voxelium-wilderness",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VOXELIUM: WILDERNESS Windows prototype",
+  "main": "app/main.cjs",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "electron:dev": "wait-on http://127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .",
+    "app:dev": "concurrently -k npm:dev npm:electron:dev",
+    "build": "vite build",
+    "dist:win": "npm run build && electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "cross-env": "^10.1.0",
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12",
+    "vite": "^7.2.2",
+    "wait-on": "^8.0.4"
+  },
+  "build": {
+    "appId": "com.voxelium.wilderness",
+    "productName": "VOXELIUM Wilderness",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "app/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
 }
