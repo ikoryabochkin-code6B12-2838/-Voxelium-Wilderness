@@ -19,7 +19,7 @@ const fernGeo=new THREE.BufferGeometry();fernGeo.setAttribute("position",new THR
 const hazeMat=new THREE.MeshBasicMaterial({color:"#d8d1b8",transparent:true,opacity:.075,depthWrite:false});for(let i=0;i<5;i++){const haze=new THREE.Mesh(new THREE.PlaneGeometry(360,20+i*4),hazeMat);haze.position.set(-65+i*30,8+i*3,-95-i*13);scene.add(haze)}
 
 const inventoryPanel=document.querySelector("#inventory"),dialogue=document.querySelector("#dialogue"),dialogueName=document.querySelector("#dialogue-name"),dialogueText=document.querySelector("#dialogue-text"),interactHint=document.querySelector("#interact-hint"),objectiveTitle=document.querySelector("#objective-title"),objectiveText=document.querySelector("#objective-text");
-let inventoryOpen=false,dialogueOpen=false,nearbyNpc=null,storyStage=0;
+let inventoryOpen=false,dialogueOpen=false,nearbyNpc=null;
 const inventory=[{name:"Дерево",count:3,icon:"▥"},{name:"Камень",count:2,icon:"◆"},{name:"Ягоды",count:4,icon:"●"}];
 const npcData=[
  {name:"Мира",role:"Путница",x:8,z:-29,color:"#718c79",hair:"#342a25",lines:["Эй! Ты меня слышишь? Я уже думала, что в этом лесу никого не осталось.","Меня зовут Мира. Я шла к старой сторожке, но потеряла тропу. Ночью здесь лучше не оставаться одному.","Если найдёшь сухие ветки и немного еды, приходи к моему костру. Нам нужно поговорить."]},
@@ -34,7 +34,7 @@ function makeNpc(data){
  const legs=new THREE.Mesh(new THREE.BoxGeometry(.42,.68,.28),pants);legs.position.set(0,.48,0);g.add(legs);
  const pack=new THREE.Mesh(new THREE.BoxGeometry(.42,.55,.2),dark);pack.position.set(0,1.3,.28);g.add(pack);
  const marker=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),new THREE.MeshBasicMaterial({color:"#d9edaa"}));marker.position.y=2.55;g.add(marker);
- g.position.set(data.x,height(data.x,data.z),data.z);g.rotation.y=Math.PI;g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g);npcs.push({data,group:g,marker,met:false});
+ g.position.set(data.x,height(data.x,data.z),data.z);g.rotation.y=Math.PI;if(data.name==="Элиас")g.visible=false;g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g);npcs.push({data,group:g,marker,met:false,dialogueIndex:0});
 }
 npcData.forEach(makeNpc);
 function renderInventory(){
@@ -58,7 +58,7 @@ document.addEventListener("mousemove",e=>{if(document.pointerLockElement!==rende
 document.addEventListener("keydown",e=>{if(e.code==="KeyE"&&!e.repeat){if(inventoryOpen){toggleInventory();return}if(!dialogueOpen)toggleInventory();return}if(e.code==="KeyF"&&!e.repeat&&nearbyNpc&&!dialogueOpen&&!inventoryOpen){openDialogue(nearbyNpc);return}keys.add(e.code)});document.addEventListener("keyup",e=>keys.delete(e.code));
 function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;sun.position.x=-65+Math.sin(t*.018)*8;sky.rotation.y=t*.00012;
 if(playing&&document.pointerLockElement===renderer.domElement){const crouching=keys.has("ControlLeft")||keys.has("ControlRight"),slow=keys.has("ShiftLeft")||keys.has("ShiftRight");move.set((keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0),0,(keys.has("KeyS")?1:0)-(keys.has("KeyW")?1:0)).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);velocity.lerp(move.multiplyScalar(crouching?1.65:slow?2.45:5.2),1-Math.exp(-9*dt));camera.position.x+=velocity.x*dt;camera.position.z+=velocity.z*dt;camera.position.y=height(camera.position.x,camera.position.z)+(crouching?1.15:2.05);
- nearbyNpc=null;let nearest=3.2;for(const n of npcs){const d=Math.hypot(camera.position.x-n.group.position.x,camera.position.z-n.group.position.z);n.marker.visible=d<12;if(d<nearest){nearest=d;nearbyNpc=n}}interactHint.classList.toggle("visible",!!nearbyNpc&&!inventoryOpen&&!dialogueOpen);
+ nearbyNpc=null;let nearest=3.2;for(const n of npcs){if(!n.group.visible)continue;const d=Math.hypot(camera.position.x-n.group.position.x,camera.position.z-n.group.position.z);n.marker.visible=d<12;if(d<nearest){nearest=d;nearbyNpc=n}}interactHint.classList.toggle("visible",!!nearbyNpc&&!inventoryOpen&&!dialogueOpen);
  }
 camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;renderer.render(scene,camera)}loop();
 addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65))});
