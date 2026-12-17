@@ -44,8 +44,8 @@ function renderInventory(){
 function toggleInventory(){if(!playing||dialogueOpen)return;inventoryOpen=!inventoryOpen;inventoryPanel.classList.toggle("visible",inventoryOpen);if(inventoryOpen){renderInventory();document.exitPointerLock?.()}else if(playing)renderer.domElement.requestPointerLock()}
 function openDialogue(npc){
  dialogueOpen=true;nearbyNpc=null;interactHint.classList.remove("visible");dialogueName.textContent=npc.data.name+" · "+npc.data.role;
- const line=npc.data.lines[Math.min(storyStage, npc.data.lines.length-1)];dialogueText.textContent=line;
- dialogue.classList.add("visible");document.exitPointerLock?.();npc.met=true;storyStage=Math.min(storyStage+1,2);
+ const line=npc.data.lines[Math.min(npc.dialogueIndex, npc.data.lines.length-1)];dialogueText.textContent=line;
+ dialogue.classList.add("visible");document.exitPointerLock?.();npc.met=true;npc.dialogueIndex=Math.min(npc.dialogueIndex+1,npc.data.lines.length-1);if(npc.data.name==="Мира"){const elias=npcs.find(n=>n.data.name==="Элиас");if(elias)elias.group.visible=true;}
  if(npc.data.name==="Мира"){objectiveTitle.textContent="Найди место для костра";objectiveText.textContent="Мира рассказала о безопасном месте неподалёку."}
  else {objectiveTitle.textContent="Вернись к Мире";objectiveText.textContent="Элиас упомянул старую сторожку и странный свет."}
 }
