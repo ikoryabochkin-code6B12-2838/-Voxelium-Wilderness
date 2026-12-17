@@ -17,13 +17,50 @@ const bark=new THREE.MeshStandardMaterial({color:"#514335",roughness:1}),leaf=["
 for(let i=0;i<185;i++){const ang=random()*Math.PI*2,r=19+random()*160,x=Math.cos(ang)*r,z=Math.sin(ang)*r;if(Math.abs(x)<11&&z>-12&&z<22)continue;const size=.72+random()*1.5,tree=new THREE.Group(),trunk=new THREE.Mesh(trunkGeo,bark);trunk.position.y=4.1*size;trunk.scale.setScalar(size);trunk.castShadow=true;tree.add(trunk);const mat=leaf[Math.floor(random()*leaf.length)];for(let j=0;j<5;j++){const crown=new THREE.Mesh(crownGeo,mat),q=j*2.4;crown.position.set(Math.cos(q)*1.05*size,(6.2+(j%2)*1.2)*size,Math.sin(q)*.85*size);crown.scale.set((1.7+random()*.5)*size,(1.55+random()*.45)*size,(1.6+random()*.45)*size);crown.rotation.y=random()*Math.PI*2;crown.castShadow=true;tree.add(crown)}tree.position.set(x,height(x,z),z);tree.rotation.y=random()*Math.PI;forest.add(tree)}scene.add(forest);
 const fernGeo=new THREE.BufferGeometry();fernGeo.setAttribute("position",new THREE.Float32BufferAttribute([0,0,0,-.18,.62,.04,-.02,.95,0,0,0,0,.2,.66,-.02,-.02,.95,0,0,0,0,-.4,.4,.08,-.02,.95,0,0,0,0,.4,.42,-.06,-.02,.95,0],3));fernGeo.computeVertexNormals();const ferns=new THREE.Group();for(let i=0;i<75;i++){const x=(random()-.5)*95,z=(random()-.5)*95,m=new THREE.Mesh(fernGeo,new THREE.MeshStandardMaterial({color:"#58764a",roughness:.9,side:THREE.DoubleSide}));m.position.set(x,height(x,z)+.04,z);m.rotation.y=random()*Math.PI*2;m.scale.setScalar(.65+random()*.9);ferns.add(m)}scene.add(ferns);
 const hazeMat=new THREE.MeshBasicMaterial({color:"#d8d1b8",transparent:true,opacity:.075,depthWrite:false});for(let i=0;i<5;i++){const haze=new THREE.Mesh(new THREE.PlaneGeometry(360,20+i*4),hazeMat);haze.position.set(-65+i*30,8+i*3,-95-i*13);scene.add(haze)}
+
+const inventoryPanel=document.querySelector("#inventory"),dialogue=document.querySelector("#dialogue"),dialogueName=document.querySelector("#dialogue-name"),dialogueText=document.querySelector("#dialogue-text"),interactHint=document.querySelector("#interact-hint"),objectiveTitle=document.querySelector("#objective-title"),objectiveText=document.querySelector("#objective-text");
+let inventoryOpen=false,dialogueOpen=false,nearbyNpc=null,storyStage=0;
+const inventory=[{name:"Дерево",count:3,icon:"▥"},{name:"Камень",count:2,icon:"◆"},{name:"Ягоды",count:4,icon:"●"}];
+const npcData=[
+ {name:"Мира",role:"Путница",x:8,z:-29,color:"#718c79",hair:"#342a25",lines:["Эй! Ты меня слышишь? Я уже думала, что в этом лесу никого не осталось.","Меня зовут Мира. Я шла к старой сторожке, но потеряла тропу. Ночью здесь лучше не оставаться одному.","Если найдёшь сухие ветки и немного еды, приходи к моему костру. Нам нужно поговорить."]},
+ {name:"Элиас",role:"Лесной смотритель",x:-34,z:-82,color:"#8a765c",hair:"#b8a17c",lines:["Ты всё-таки нашёл это место. Я Элиас, смотритель здешних земель.","Лес меняется. Старые тропы исчезают, а у заброшенной станции недавно снова зажёгся свет.","Мира знает больше, чем говорит. Встреться с ней у костра — там начнётся настоящая история."]}
+];
+const npcs=[];
+function makeNpc(data){
+ const g=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:"#c99d7b",roughness:.9}),coat=new THREE.MeshStandardMaterial({color:data.color,roughness:.95}),pants=new THREE.MeshStandardMaterial({color:"#343b37",roughness:1}),hair=new THREE.MeshStandardMaterial({color:data.hair,roughness:1}),dark=new THREE.MeshStandardMaterial({color:"#242a25"});
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.62,4,8),coat);torso.position.y=1.18;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.24,12,10),skin);head.position.y=1.92;g.add(head);
+ const haircap=new THREE.Mesh(new THREE.SphereGeometry(.245,12,8,0,Math.PI*2,0,Math.PI*.56),hair);haircap.position.y=2.02;g.add(haircap);
+ const legs=new THREE.Mesh(new THREE.BoxGeometry(.42,.68,.28),pants);legs.position.set(0,.48,0);g.add(legs);
+ const pack=new THREE.Mesh(new THREE.BoxGeometry(.42,.55,.2),dark);pack.position.set(0,1.3,.28);g.add(pack);
+ const marker=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),new THREE.MeshBasicMaterial({color:"#d9edaa"}));marker.position.y=2.55;g.add(marker);
+ g.position.set(data.x,height(data.x,data.z),data.z);g.rotation.y=Math.PI;g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g);npcs.push({data,group:g,marker,met:false});
+}
+npcData.forEach(makeNpc);
+function renderInventory(){
+ inventoryPanel.innerHTML='<div class="panel-top"><span>РЮКЗАК · ИНВЕНТАРЬ</span><button id="inventory-close">✕</button></div><p class="panel-sub">СОБРАННЫЕ РЕСУРСЫ</p><div class="inventory-grid">'+inventory.map((item,i)=>'<div class="inventory-slot"><b>'+item.icon+'</b><span>'+item.name+'</span><strong>'+item.count+'</strong><small>СЛОТ '+(i+1)+'</small></div>').join('')+Array.from({length:5},(_,i)=>'<div class="inventory-slot empty"><span>Пусто</span><small>СЛОТ '+(i+4)+'</small></div>').join('')+'</div><p class="panel-foot">Нажми E, чтобы закрыть инвентарь</p>';
+ document.querySelector("#inventory-close").addEventListener("click",toggleInventory);
+}
+function toggleInventory(){if(!playing||dialogueOpen)return;inventoryOpen=!inventoryOpen;inventoryPanel.classList.toggle("visible",inventoryOpen);if(inventoryOpen){renderInventory();document.exitPointerLock?.()}else if(playing)renderer.domElement.requestPointerLock()}
+function openDialogue(npc){
+ dialogueOpen=true;nearbyNpc=null;interactHint.classList.remove("visible");dialogueName.textContent=npc.data.name+" · "+npc.data.role;
+ const line=npc.data.lines[Math.min(storyStage, npc.data.lines.length-1)];dialogueText.textContent=line;
+ dialogue.classList.add("visible");document.exitPointerLock?.();npc.met=true;storyStage=Math.min(storyStage+1,2);
+ if(npc.data.name==="Мира"){objectiveTitle.textContent="Найди место для костра";objectiveText.textContent="Мира рассказала о безопасном месте неподалёку."}
+ else {objectiveTitle.textContent="Вернись к Мире";objectiveText.textContent="Элиас упомянул старую сторожку и странный свет."}
+}
+document.querySelector("#dialogue-continue").addEventListener("click",()=>{dialogue.classList.remove("visible");dialogueOpen=false;if(playing)renderer.domElement.requestPointerLock()});
+document.querySelector("#inventory-close").addEventListener("click",()=>{inventoryOpen=false;inventoryPanel.classList.remove("visible");if(playing)renderer.domElement.requestPointerLock()});
+
 const keys=new Set();let playing=false,yaw=0,pitch=-.06;const velocity=new THREE.Vector3(),move=new THREE.Vector3(),clock=new THREE.Clock();
 document.querySelector("#enter").addEventListener("click",()=>{playing=true;intro.classList.add("hidden");hud.classList.add("visible");cross.classList.add("visible");renderer.domElement.requestPointerLock()});
 renderer.domElement.addEventListener("click",()=>{if(playing&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock()});
 document.addEventListener("mousemove",e=>{if(document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*.0021;pitch=clamp(pitch-e.movementY*.0018,-1.15,1.15)});
-document.addEventListener("keydown",e=>keys.add(e.code));document.addEventListener("keyup",e=>keys.delete(e.code));
+document.addEventListener("keydown",e=>{if(e.code==="KeyE"&&!e.repeat){if(inventoryOpen){toggleInventory();return}if(!dialogueOpen)toggleInventory();return}if(e.code==="KeyF"&&!e.repeat&&nearbyNpc&&!dialogueOpen&&!inventoryOpen){openDialogue(nearbyNpc);return}keys.add(e.code)});document.addEventListener("keyup",e=>keys.delete(e.code));
 function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;sun.position.x=-65+Math.sin(t*.018)*8;sky.rotation.y=t*.00012;
-if(playing&&document.pointerLockElement===renderer.domElement){move.set((keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0),0,(keys.has("KeyS")?1:0)-(keys.has("KeyW")?1:0)).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);velocity.lerp(move.multiplyScalar(keys.has("ShiftLeft")?10:5.2),1-Math.exp(-9*dt));camera.position.x+=velocity.x*dt;camera.position.z+=velocity.z*dt;camera.position.y=height(camera.position.x,camera.position.z)+2.05}
+if(playing&&document.pointerLockElement===renderer.domElement){const crouching=keys.has("ControlLeft")||keys.has("ControlRight"),slow=keys.has("ShiftLeft")||keys.has("ShiftRight");move.set((keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0),0,(keys.has("KeyS")?1:0)-(keys.has("KeyW")?1:0)).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);velocity.lerp(move.multiplyScalar(crouching?1.65:slow?2.45:5.2),1-Math.exp(-9*dt));camera.position.x+=velocity.x*dt;camera.position.z+=velocity.z*dt;camera.position.y=height(camera.position.x,camera.position.z)+(crouching?1.15:2.05);
+ nearbyNpc=null;let nearest=3.2;for(const n of npcs){const d=Math.hypot(camera.position.x-n.group.position.x,camera.position.z-n.group.position.z);n.marker.visible=d<12;if(d<nearest){nearest=d;nearbyNpc=n}}interactHint.classList.toggle("visible",!!nearbyNpc&&!inventoryOpen&&!dialogueOpen);
+ }
 camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;renderer.render(scene,camera)}loop();
 addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65))});
 setTimeout(()=>toast.classList.add("done"),650);
