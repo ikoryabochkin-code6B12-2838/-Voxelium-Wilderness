@@ -36,6 +36,10 @@ This is an early visual and technical foundation, not a finished game. The fores
 5. Build a first shelter.
 6. Experience a day/night cycle and changing weather.
 
+## Settlement and character story (planned)
+
+The world roadmap includes an original settlement where the player can eventually live and help rebuild homes. Villagers will have distinct identities, relationships, personal quest lines, and story consequences. Major moments are planned as in-engine 3D cutscenes rather than static dialogue portraits. The current village landmark is an early visual scene element; settlement simulation, construction, NPC schedules, relationship persistence, and full cutscene direction are not implemented yet.
+
 ## Future episodes
 
 - **Episode 2 — Frozen Frontier:** snowy highlands, cold-weather preparation, and fuel.
