@@ -22,8 +22,8 @@ const inventoryPanel=document.querySelector("#inventory"),dialogue=document.quer
 let inventoryOpen=false,dialogueOpen=false,nearbyNpc=null;
 const inventory=[{name:"Дерево",count:3,icon:"▥"},{name:"Камень",count:2,icon:"◆"},{name:"Ягоды",count:4,icon:"●"}];
 const npcData=[
- {name:"Мира",role:"Путница",x:8,z:-29,color:"#718c79",hair:"#342a25",lines:["Эй! Ты меня слышишь? Я уже думала, что в этом лесу никого не осталось.","Меня зовут Мира. Я шла к старой сторожке, но потеряла тропу. Ночью здесь лучше не оставаться одному.","Если найдёшь сухие ветки и немного еды, приходи к моему костру. Нам нужно поговорить."]},
- {name:"Элиас",role:"Лесной смотритель",x:-34,z:-82,color:"#8a765c",hair:"#b8a17c",lines:["Ты всё-таки нашёл это место. Я Элиас, смотритель здешних земель.","Лес меняется. Старые тропы исчезают, а у заброшенной станции недавно снова зажёгся свет.","Мира знает больше, чем говорит. Встреться с ней у костра — там начнётся настоящая история."]}
+ {name:"Мира",role:"Путница",x:8,z:-29,color:"#718c79",hair:"#342a25",lines:["Эй! Ты меня слышишь? Я уже думала, что в этом лесу никого не осталось.","Меня зовут Мира. Я шла к старой сторожке, но потеряла тропу. Ночью здесь лучше не оставаться одному.","У меня неподалёку есть небольшой костёр. Собери немного сухих веток и еды — встретимся там. Я расскажу, что здесь произошло."]},
+ {name:"Элиас",role:"Лесной смотритель",x:-34,z:-82,color:"#8a765c",hair:"#b8a17c",lines:["Элиас. Не помню, чтобы приглашал тебя сюда.","Ты уже разговаривал с Мирой? Тогда будь осторожен с тем, что она рассказывает.","У старой станции ничего нет. И я бы на твоём месте туда не ходил. Забудь, что видел свет."]}
 ];
 const npcs=[];
 function makeNpc(data){
@@ -45,9 +45,9 @@ function toggleInventory(){if(!playing||dialogueOpen)return;inventoryOpen=!inven
 function openDialogue(npc){
  dialogueOpen=true;nearbyNpc=null;interactHint.classList.remove("visible");dialogueName.textContent=npc.data.name+" · "+npc.data.role;
  const line=npc.data.lines[Math.min(npc.dialogueIndex, npc.data.lines.length-1)];dialogueText.textContent=line;
- dialogue.classList.add("visible");document.exitPointerLock?.();npc.met=true;npc.dialogueIndex=Math.min(npc.dialogueIndex+1,npc.data.lines.length-1);if(npc.data.name==="Мира"){const elias=npcs.find(n=>n.data.name==="Элиас");if(elias)elias.group.visible=true;}
- if(npc.data.name==="Мира"){objectiveTitle.textContent="Найди место для костра";objectiveText.textContent="Мира рассказала о безопасном месте неподалёку."}
- else {objectiveTitle.textContent="Вернись к Мире";objectiveText.textContent="Элиас упомянул старую сторожку и странный свет."}
+ dialogue.classList.add("visible");document.exitPointerLock?.();npc.met=true;const lastLine=npc.dialogueIndex>=npc.data.lines.length-1;npc.dialogueIndex=Math.min(npc.dialogueIndex+1,npc.data.lines.length-1);if(npc.data.name==="Мира"&&lastLine){const elias=npcs.find(n=>n.data.name==="Элиас");if(elias)elias.group.visible=true;}
+ if(npc.data.name==="Мира"){objectiveTitle.textContent=lastLine?"Найди следы у старой тропы":"Поговори с Мирой ещё раз";objectiveText.textContent=lastLine?"После разговора с Мирой вдали появился незнакомец.":"Мира хочет рассказать тебе больше. Подойди к ней снова."}
+ else {objectiveTitle.textContent="Вернись к Мире";objectiveText.textContent="Незнакомец явно что-то скрывает. Расскажи Мире о встрече."}
 }
 document.querySelector("#dialogue-continue").addEventListener("click",()=>{dialogue.classList.remove("visible");dialogueOpen=false;if(playing)renderer.domElement.requestPointerLock()});
 
