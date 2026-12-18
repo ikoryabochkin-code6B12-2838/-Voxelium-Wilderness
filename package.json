@@ -24,7 +24,7 @@
   },
   "build": {
     "appId": "com.voxelium.wilderness",
-    "productName": "VOXELIUM Wilderness",
+    "productName": "VOXELIUM Launcher",
     "asar": true,
     "directories": {
       "output": "release"
@@ -49,7 +49,7 @@
           ]
         }
       ],
-      "artifactName": "${productName}-${version}-${arch}.${ext}"
+      "artifactName": "VOXELIUM-Launcher-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -58,7 +58,8 @@
       "createStartMenuShortcut": true
     },
     "portable": {
-      "artifactName": "VOXELIUM-Wilderness-${version}-Portable-${arch}.${ext}"
-    }
+      "artifactName": "VOXELIUM-Launcher-${version}-Portable-${arch}.${ext}"
+    },
+    "executableName": "VOXELIUM Launcher"
   }
 }
