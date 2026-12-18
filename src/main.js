@@ -18,6 +18,40 @@ for(let i=0;i<185;i++){const ang=random()*Math.PI*2,r=19+random()*160,x=Math.cos
 const fernGeo=new THREE.BufferGeometry();fernGeo.setAttribute("position",new THREE.Float32BufferAttribute([0,0,0,-.18,.62,.04,-.02,.95,0,0,0,0,.2,.66,-.02,-.02,.95,0,0,0,0,-.4,.4,.08,-.02,.95,0,0,0,0,.4,.42,-.06,-.02,.95,0],3));fernGeo.computeVertexNormals();const ferns=new THREE.Group();for(let i=0;i<75;i++){const x=(random()-.5)*95,z=(random()-.5)*95,m=new THREE.Mesh(fernGeo,new THREE.MeshStandardMaterial({color:"#58764a",roughness:.9,side:THREE.DoubleSide}));m.position.set(x,height(x,z)+.04,z);m.rotation.y=random()*Math.PI*2;m.scale.setScalar(.65+random()*.9);ferns.add(m)}scene.add(ferns);
 const hazeMat=new THREE.MeshBasicMaterial({color:"#d8d1b8",transparent:true,opacity:.075,depthWrite:false});for(let i=0;i<5;i++){const haze=new THREE.Mesh(new THREE.PlaneGeometry(360,20+i*4),hazeMat);haze.position.set(-65+i*30,8+i*3,-95-i*13);scene.add(haze)}
 
+// Cinematic landmark: a small lakeside settlement, built as original 3D scene geometry.
+const village=new THREE.Group();
+const cabinWood=new THREE.MeshStandardMaterial({color:"#554536",roughness:.92});
+const cabinDark=new THREE.MeshStandardMaterial({color:"#302c26",roughness:1});
+const roofMat=new THREE.MeshStandardMaterial({color:"#343a32",roughness:.95});
+const windowGlow=new THREE.MeshStandardMaterial({color:"#ffc879",emissive:"#e99a3f",emissiveIntensity:2.1,roughness:.35});
+const stoneMat=new THREE.MeshStandardMaterial({color:"#68685b",roughness:1});
+function makeCabin(x,z,scale=1){
+ const g=new THREE.Group();
+ const base=new THREE.Mesh(new THREE.BoxGeometry(7,4.1,6),cabinWood);base.position.y=2.05;g.add(base);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(5.15,3.3,4),roofMat);roof.position.y=5.65;roof.rotation.y=Math.PI/4;roof.scale.z=.88;g.add(roof);
+ for(const side of [-1,1]){const win=new THREE.Mesh(new THREE.PlaneGeometry(.95,1.05),windowGlow);win.position.set(side*3.51,2.25,.25);win.rotation.y=side*Math.PI/2;g.add(win);const backWin=new THREE.Mesh(new THREE.PlaneGeometry(.9,.95),windowGlow);backWin.position.set(.4,2.2,side*3.02);if(side===-1)backWin.rotation.y=Math.PI;g.add(backWin)}
+ const door=new THREE.Mesh(new THREE.BoxGeometry(1.05,2.35,.14),cabinDark);door.position.set(0,1.18,3.08);g.add(door);
+ const chimney=new THREE.Mesh(new THREE.BoxGeometry(.8,2,.8),stoneMat);chimney.position.set(2.4,6.1,-1.2);g.add(chimney);
+ g.position.set(x,height(x,z),z);g.scale.setScalar(scale);g.rotation.y=.12;g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});village.add(g);
+}
+makeCabin(34,-47,1.0);makeCabin(47,-57,.82);makeCabin(21,-62,.76);
+const pathMat=new THREE.MeshStandardMaterial({color:"#81765c",roughness:1});
+for(let i=0;i<9;i++){const stone=new THREE.Mesh(new THREE.CylinderGeometry(.8,.95,.12,7),pathMat);stone.position.set(33+i*1.1,height(33+i*1.1,-40-i*2.8)+.1,-40-i*2.8);stone.rotation.y=random()*Math.PI;village.add(stone)}
+const fireRing=new THREE.Mesh(new THREE.TorusGeometry(1.25,.22,7,18),stoneMat);fireRing.rotation.x=Math.PI/2;fireRing.position.set(29,height(29,-55)+.18,-55);village.add(fireRing);
+const fireCore=new THREE.Mesh(new THREE.ConeGeometry(.65,1.8,7),new THREE.MeshBasicMaterial({color:"#ff9a43"}));fireCore.position.set(29,height(29,-55)+1,-55);village.add(fireCore);
+const fireLight=new THREE.PointLight("#ff9a52",8,22,2);fireLight.position.set(29,height(29,-55)+2,-55);village.add(fireLight);
+for(let i=0;i<12;i++){const post=new THREE.Mesh(new THREE.BoxGeometry(.16,1.1,.16),cabinDark);post.position.set(17+i*2.8,height(17+i*2.8,-69)+.55,-69);village.add(post)}
+scene.add(village);
+
+// A quiet lake and layered mountain silhouettes give the menu a recognizable horizon.
+const lake=new THREE.Mesh(new THREE.CircleGeometry(31,72),new THREE.MeshPhysicalMaterial({color:"#54716c",metalness:.18,roughness:.2,clearcoat:.8,clearcoatRoughness:.16,transparent:true,opacity:.88}));
+lake.rotation.x=-Math.PI/2;lake.scale.set(1.55,.62,1);lake.position.set(-18,-1.55,-112);scene.add(lake);
+const shoreMat=new THREE.MeshStandardMaterial({color:"#9a9277",roughness:1});
+const shore=new THREE.Mesh(new THREE.TorusGeometry(32,.75,8,90),shoreMat);shore.rotation.x=Math.PI/2;shore.scale.set(1.55,.62,1);shore.position.set(-18,-1.42,-112);scene.add(shore);
+const mountainMats=["#596a62","#718077","#8c9180"].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
+for(let i=0;i<13;i++){const x=-145+i*24,z=-190-(i%3)*12,rad=24+(i%4)*8,h=44+(i%5)*13;const peak=new THREE.Mesh(new THREE.ConeGeometry(rad,h,7),mountainMats[i%mountainMats.length]);peak.position.set(x,h*.48-3,z);peak.rotation.y=i*.37;scene.add(peak)}
+
+
 const inventoryPanel=document.querySelector("#inventory"),dialogue=document.querySelector("#dialogue"),dialogueName=document.querySelector("#dialogue-name"),dialogueText=document.querySelector("#dialogue-text"),interactHint=document.querySelector("#interact-hint"),objectiveTitle=document.querySelector("#objective-title"),objectiveText=document.querySelector("#objective-text");
 let inventoryOpen=false,dialogueOpen=false,nearbyNpc=null;
 const inventory=[{name:"Дерево",count:3,icon:"▥"},{name:"Камень",count:2,icon:"◆"},{name:"Ягоды",count:4,icon:"●"}];
@@ -71,14 +105,14 @@ function toggleMap(){if(!playing||dialogueOpen||inventoryOpen)return;mapOpen=!ma
 document.querySelector("#map-close").addEventListener("click",toggleMap);
 
 const keys=new Set();let playing=false,yaw=0,pitch=-.06,mouseSensitivity=.0021;const velocity=new THREE.Vector3(),move=new THREE.Vector3(),clock=new THREE.Clock();
-function startGame(){playing=true;[".main-header",".menu-copy",".feature-cards",".social-links",".tagline"].forEach(s=>document.querySelector(s).classList.add("menu-hidden"));document.querySelector("#story-screen").classList.remove("visible");document.querySelector("#settings-screen").classList.remove("visible");hud.classList.add("visible");cross.classList.add("visible");localStorage.setItem("voxelium-save","started");renderer.domElement.requestPointerLock()}
+function startGame(){playing=true;camera.position.set(0,2,12);yaw=0;pitch=-.06;[".main-header",".menu-copy",".feature-cards",".social-links",".tagline"].forEach(s=>document.querySelector(s).classList.add("menu-hidden"));document.querySelector("#story-screen").classList.remove("visible");document.querySelector("#settings-screen").classList.remove("visible");hud.classList.add("visible");cross.classList.add("visible");localStorage.setItem("voxelium-save","started");renderer.domElement.requestPointerLock()}
 document.querySelector("#enter").addEventListener("click",startGame);document.querySelector("#continue-game").addEventListener("click",startGame);document.querySelector("#story-start").addEventListener("click",startGame);document.querySelector("#card-forest").addEventListener("click",startGame);document.querySelector("#card-mountains").addEventListener("click",()=>document.querySelector("#story-screen").classList.add("visible"));
 document.querySelector("#open-story").addEventListener("click",()=>document.querySelector("#story-screen").classList.add("visible"));document.querySelector("#close-story").addEventListener("click",()=>document.querySelector("#story-screen").classList.remove("visible"));document.querySelector("#open-settings").addEventListener("click",()=>document.querySelector("#settings-screen").classList.add("visible"));document.querySelector("#close-settings").addEventListener("click",()=>document.querySelector("#settings-screen").classList.remove("visible"));document.querySelector("#exit-game").addEventListener("click",()=>{if(confirm("Выйти из VOXELIUM?"))window.close()});
 document.querySelector("#fullscreen-setting").addEventListener("click",()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()});document.querySelector("#sensitivity-setting").addEventListener("input",e=>{mouseSensitivity=Number(e.target.value)/10000});document.querySelector("#quality-setting").addEventListener("change",e=>{const v=e.target.value;renderer.setPixelRatio(Math.min(devicePixelRatio,v==="high"?1.65:v==="medium"?1.25:.9));sun.shadow.mapSize.set(v==="high"?2048:v==="medium"?1024:512);sun.shadow.needsUpdate=true});
 renderer.domElement.addEventListener("click",()=>{if(playing&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock()});
 document.addEventListener("mousemove",e=>{if(document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*mouseSensitivity;pitch=clamp(pitch-e.movementY*mouseSensitivity*.86,-1.15,1.15)});
 document.addEventListener("keydown",e=>{if(e.code==="KeyM"&&!e.repeat){toggleMap();return}if(e.code==="Escape"&&mapOpen){toggleMap();return}if(e.code==="KeyE"&&!e.repeat){if(inventoryOpen){toggleInventory();return}if(!dialogueOpen)toggleInventory();return}if(e.code==="KeyF"&&!e.repeat&&nearbyNpc&&!dialogueOpen&&!inventoryOpen){openDialogue(nearbyNpc);return}keys.add(e.code)});document.addEventListener("keyup",e=>keys.delete(e.code));
-function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;sun.position.x=-65+Math.sin(t*.018)*8;sky.rotation.y=t*.00012;
+function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;sun.position.x=-65+Math.sin(t*.018)*8;sky.rotation.y=t*.00012;if(!playing){camera.position.set(Math.sin(t*.045)*5,13+Math.sin(t*.12)*.45,88);camera.lookAt(0,0,-58);fireLight.intensity=7.2+Math.sin(t*4.1)*1.25;fireCore.scale.y=.82+Math.sin(t*6.4)*.16;}
 if(playing&&document.pointerLockElement===renderer.domElement){const crouching=keys.has("ControlLeft")||keys.has("ControlRight"),slow=keys.has("AltLeft")||keys.has("AltRight"),sprinting=keys.has("ShiftLeft")||keys.has("ShiftRight");move.set((keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0),0,(keys.has("KeyS")?1:0)-(keys.has("KeyW")?1:0)).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);velocity.lerp(move.multiplyScalar(crouching?1.65:slow?2.45:sprinting?8.0:5.2),1-Math.exp(-9*dt));camera.position.x+=velocity.x*dt;camera.position.z+=velocity.z*dt;camera.position.y=height(camera.position.x,camera.position.z)+(crouching?1.15:2.05);revealAt(camera.position.x,camera.position.z);
  nearbyNpc=null;let nearest=3.2;for(const n of npcs){if(!n.group.visible)continue;const d=Math.hypot(camera.position.x-n.group.position.x,camera.position.z-n.group.position.z);n.marker.visible=d<12;if(d<nearest){nearest=d;nearbyNpc=n}}interactHint.classList.toggle("visible",!!nearbyNpc&&!inventoryOpen&&!dialogueOpen);
  }
