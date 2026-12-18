@@ -51,13 +51,32 @@ function openDialogue(npc){
 }
 document.querySelector("#dialogue-continue").addEventListener("click",()=>{dialogue.classList.remove("visible");dialogueOpen=false;if(playing)renderer.domElement.requestPointerLock()});
 
+
+const mapPanel=document.querySelector("#world-map"),mapCanvas=document.querySelector("#map-canvas"),mapCtx=mapCanvas.getContext("2d"),mapCoords=document.querySelector("#map-coords");
+let mapOpen=false;
+const MAP_SIZE=420,MAP_CELLS=84,MAP_CELL=MAP_SIZE/MAP_CELLS,explored=new Set();
+function cellAt(v){return Math.max(0,Math.min(MAP_CELLS-1,Math.floor((v+MAP_SIZE/2)/MAP_CELL)))}
+function revealAt(x,z){const cx=cellAt(x),cz=cellAt(z),radius=4;for(let dz=-radius;dz<=radius;dz++)for(let dx=-radius;dx<=radius;dx++){if(dx*dx+dz*dz>radius*radius)continue;const gx=cx+dx,gz=cz+dz;if(gx>=0&&gx<MAP_CELLS&&gz>=0&&gz<MAP_CELLS)explored.add(gz*MAP_CELLS+gx)}}
+function worldToMap(x,z){return {x:(x+MAP_SIZE/2)/MAP_SIZE*640,y:(z+MAP_SIZE/2)/MAP_SIZE*640}}
+function drawMap(){
+ const ctx=mapCtx,w=640;ctx.clearRect(0,0,w,w);ctx.fillStyle="#111b17";ctx.fillRect(0,0,w,w);
+ for(let gz=0;gz<MAP_CELLS;gz++)for(let gx=0;gx<MAP_CELLS;gx++){if(!explored.has(gz*MAP_CELLS+gx))continue;const wx=(gx+.5)*MAP_CELL-MAP_SIZE/2,wz=(gz+.5)*MAP_CELL-MAP_SIZE/2,h=height(wx,wz),shade=clamp((h+3)/8,0,1);ctx.fillStyle=h>2?"#77765c":shade>.55?"#536b49":"#344d39";ctx.fillRect(gx*640/MAP_CELLS,gz*640/MAP_CELLS,640/MAP_CELLS+1,640/MAP_CELLS+1)}
+ ctx.strokeStyle="#c8d7b344";ctx.lineWidth=1;for(let n=0;n<=4;n++){const p=n*160;ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,640);ctx.moveTo(0,p);ctx.lineTo(640,p);ctx.stroke()}
+ for(const tree of forest.children){const q=worldToMap(tree.position.x,tree.position.z),gx=cellAt(tree.position.x),gz=cellAt(tree.position.z);if(explored.has(gz*MAP_CELLS+gx)){ctx.fillStyle="#1d3024";ctx.beginPath();ctx.arc(q.x,q.y,2.5,0,Math.PI*2);ctx.fill()}}
+ for(const n of npcs){if(!n.group.visible)continue;const q=worldToMap(n.group.position.x,n.group.position.z),gx=cellAt(n.group.position.x),gz=cellAt(n.group.position.z);if(explored.has(gz*MAP_CELLS+gx)){ctx.fillStyle=n.data.name==="Мира"?"#e3d5a0":"#d18b70";ctx.beginPath();ctx.arc(q.x,q.y,6,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#18251d";ctx.lineWidth=2;ctx.stroke()}}
+ const player=worldToMap(camera.position.x,camera.position.z);ctx.save();ctx.translate(player.x,player.y);ctx.rotate(-yaw);ctx.fillStyle="#f0efdc";ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(7,8);ctx.lineTo(0,5);ctx.lineTo(-7,8);ctx.closePath();ctx.fill();ctx.strokeStyle="#17241b";ctx.lineWidth=2;ctx.stroke();ctx.restore();
+ mapCoords.textContent="X "+Math.round(camera.position.x)+"  ·  Z "+Math.round(camera.position.z);
+}
+function toggleMap(){if(!playing||dialogueOpen||inventoryOpen)return;mapOpen=!mapOpen;mapPanel.classList.toggle("visible",mapOpen);if(mapOpen){revealAt(camera.position.x,camera.position.z);drawMap();document.exitPointerLock?.()}else if(playing)renderer.domElement.requestPointerLock()}
+document.querySelector("#map-close").addEventListener("click",toggleMap);
+
 const keys=new Set();let playing=false,yaw=0,pitch=-.06;const velocity=new THREE.Vector3(),move=new THREE.Vector3(),clock=new THREE.Clock();
 document.querySelector("#enter").addEventListener("click",()=>{playing=true;intro.classList.add("hidden");hud.classList.add("visible");cross.classList.add("visible");renderer.domElement.requestPointerLock()});
 renderer.domElement.addEventListener("click",()=>{if(playing&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock()});
 document.addEventListener("mousemove",e=>{if(document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*.0021;pitch=clamp(pitch-e.movementY*.0018,-1.15,1.15)});
-document.addEventListener("keydown",e=>{if(e.code==="KeyE"&&!e.repeat){if(inventoryOpen){toggleInventory();return}if(!dialogueOpen)toggleInventory();return}if(e.code==="KeyF"&&!e.repeat&&nearbyNpc&&!dialogueOpen&&!inventoryOpen){openDialogue(nearbyNpc);return}keys.add(e.code)});document.addEventListener("keyup",e=>keys.delete(e.code));
+document.addEventListener("keydown",e=>{if(e.code==="KeyM"&&!e.repeat){toggleMap();return}if(e.code==="Escape"&&mapOpen){toggleMap();return}if(e.code==="KeyE"&&!e.repeat){if(inventoryOpen){toggleInventory();return}if(!dialogueOpen)toggleInventory();return}if(e.code==="KeyF"&&!e.repeat&&nearbyNpc&&!dialogueOpen&&!inventoryOpen){openDialogue(nearbyNpc);return}keys.add(e.code)});document.addEventListener("keyup",e=>keys.delete(e.code));
 function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;sun.position.x=-65+Math.sin(t*.018)*8;sky.rotation.y=t*.00012;
-if(playing&&document.pointerLockElement===renderer.domElement){const crouching=keys.has("ControlLeft")||keys.has("ControlRight"),slow=keys.has("ShiftLeft")||keys.has("ShiftRight");move.set((keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0),0,(keys.has("KeyS")?1:0)-(keys.has("KeyW")?1:0)).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);velocity.lerp(move.multiplyScalar(crouching?1.65:slow?2.45:5.2),1-Math.exp(-9*dt));camera.position.x+=velocity.x*dt;camera.position.z+=velocity.z*dt;camera.position.y=height(camera.position.x,camera.position.z)+(crouching?1.15:2.05);
+if(playing&&document.pointerLockElement===renderer.domElement){const crouching=keys.has("ControlLeft")||keys.has("ControlRight"),slow=keys.has("ShiftLeft")||keys.has("ShiftRight");move.set((keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0),0,(keys.has("KeyS")?1:0)-(keys.has("KeyW")?1:0)).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);velocity.lerp(move.multiplyScalar(crouching?1.65:slow?2.45:5.2),1-Math.exp(-9*dt));camera.position.x+=velocity.x*dt;camera.position.z+=velocity.z*dt;camera.position.y=height(camera.position.x,camera.position.z)+(crouching?1.15:2.05);revealAt(camera.position.x,camera.position.z);
  nearbyNpc=null;let nearest=3.2;for(const n of npcs){if(!n.group.visible)continue;const d=Math.hypot(camera.position.x-n.group.position.x,camera.position.z-n.group.position.z);n.marker.visible=d<12;if(d<nearest){nearest=d;nearbyNpc=n}}interactHint.classList.toggle("visible",!!nearbyNpc&&!inventoryOpen&&!dialogueOpen);
  }
 camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;renderer.render(scene,camera)}loop();
