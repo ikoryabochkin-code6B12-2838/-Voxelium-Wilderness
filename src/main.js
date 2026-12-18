@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import "./style.css";
 const mount=document.querySelector("#scene"),intro=document.querySelector("#intro"),hud=document.querySelector("#hud"),cross=document.querySelector("#crosshair"),toast=document.querySelector("#loading");
-const scene=new THREE.Scene();scene.background=new THREE.Color("#a8c4c0");scene.fog=new THREE.FogExp2("#a8b9ad",.006);
+const scene=new THREE.Scene();scene.background=new THREE.Color("#b7a39a");scene.fog=new THREE.FogExp2("#b7a39a",.0052);
 const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,650);camera.position.set(0,2,12);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;mount.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight("#d9e8e4","#293b2b",1.45));
@@ -10,7 +10,7 @@ function rng(seed){let s=seed>>>0;return()=>((s=(s*1664525+1013904223)>>>0)/4294
 function height(x,z){return Math.sin(x*.035)*1.05+Math.cos(z*.042)*.8+Math.sin((x+z)*.022)*1.35+Math.cos((x-z)*.018)*.8}
 const geo=new THREE.PlaneGeometry(420,420,180,180);geo.rotateX(-Math.PI/2);const p=geo.attributes.position,cols=[];const a=new THREE.Color("#263b2b"),b=new THREE.Color("#536747"),c=new THREE.Color("#8a8060");
 for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=height(x,z);p.setY(i,h);const n=clamp((h+2.5)/6,0,1),col=a.clone().lerp(b,n);if(h>1.8)col.lerp(c,clamp((h-1.8)/2.5,0,.55));cols.push(col.r,col.g,col.b)}geo.setAttribute("color",new THREE.Float32BufferAttribute(cols,3));geo.computeVertexNormals();const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96}));ground.receiveShadow=true;scene.add(ground);
-const sky=new THREE.Mesh(new THREE.SphereGeometry(500,32,18),new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:{top:{value:new THREE.Color("#5f8990")},horizon:{value:new THREE.Color("#d6c6a5")}},vertexShader:`varying vec3 v;void main(){vec4 w=modelMatrix*vec4(position,1.);v=normalize(w.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*w;}`,fragmentShader:`uniform vec3 top,horizon;varying vec3 v;void main(){float h=pow(max(v.y*.5+.5,0.),.72);gl_FragColor=vec4(mix(horizon,top,h),1.);}`}));scene.add(sky);
+const sky=new THREE.Mesh(new THREE.SphereGeometry(500,32,18),new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:{top:{value:new THREE.Color("#465d78")},horizon:{value:new THREE.Color("#f3b78c")}},vertexShader:`varying vec3 v;void main(){vec4 w=modelMatrix*vec4(position,1.);v=normalize(w.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*w;}`,fragmentShader:`uniform vec3 top,horizon;varying vec3 v;void main(){float h=pow(max(v.y*.5+.5,0.),.72);gl_FragColor=vec4(mix(horizon,top,h),1.);}`}));scene.add(sky);
 const grassGeo=new THREE.BufferGeometry();grassGeo.setAttribute("position",new THREE.Float32BufferAttribute([-.045,0,0,.045,0,0,.012,.62,0,-.045,0,0,.012,.62,0,-.02,.48,0],3));grassGeo.computeVertexNormals();const grass=new THREE.InstancedMesh(grassGeo,new THREE.MeshStandardMaterial({color:"#81945d",side:THREE.DoubleSide,roughness:1}),10500),dummy=new THREE.Object3D(),gc=new THREE.Color();
 for(let i=0;i<10500;i++){const x=(random()-.5)*250,z=(random()-.5)*250;dummy.position.set(x,height(x,z)+.02,z);dummy.rotation.y=random()*Math.PI*2;dummy.scale.setScalar(.45+random()*1.25);dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix);gc.setHSL(.22+random()*.045,.24+random()*.24,.28+random()*.2);grass.setColorAt(i,gc)}scene.add(grass);
 const bark=new THREE.MeshStandardMaterial({color:"#514335",roughness:1}),leaf=["#294735","#34553b","#3f6040","#4d6946"].map(x=>new THREE.MeshStandardMaterial({color:x,roughness:.94})),trunkGeo=new THREE.CylinderGeometry(.18,.42,8.5,9),crownGeo=new THREE.IcosahedronGeometry(1,2),forest=new THREE.Group();
@@ -50,6 +50,23 @@ const shoreMat=new THREE.MeshStandardMaterial({color:"#9a9277",roughness:1});
 const shore=new THREE.Mesh(new THREE.TorusGeometry(32,.75,8,90),shoreMat);shore.rotation.x=Math.PI/2;shore.scale.set(1.55,.62,1);shore.position.set(-18,-1.42,-112);scene.add(shore);
 const mountainMats=["#596a62","#718077","#8c9180"].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
 for(let i=0;i<13;i++){const x=-145+i*24,z=-190-(i%3)*12,rad=24+(i%4)*8,h=44+(i%5)*13;const peak=new THREE.Mesh(new THREE.ConeGeometry(rad,h,7),mountainMats[i%mountainMats.length]);peak.position.set(x,h*.48-3,z);peak.rotation.y=i*.37;scene.add(peak)}
+
+// Sunset archipelago: layered islands rise from the lake beneath a warm low sun.
+const islandRock=new THREE.MeshStandardMaterial({color:"#394b4b",roughness:.96});
+const islandGreen=["#405e48","#58734e","#6e8055"].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
+for(let i=0;i<7;i++){
+ const x=-118+i*38+(i%2)*7,z=-174-(i%3)*13,scale=.72+(i%4)*.16;
+ const land=new THREE.Mesh(new THREE.SphereGeometry(1,18,12),islandRock);
+ land.position.set(x,1.5+(i%3)*1.8,z);land.scale.set(18*scale,5.5*scale,11*scale);scene.add(land);
+ const crown=new THREE.Mesh(new THREE.ConeGeometry(9*scale,18*scale,7),islandGreen[i%3]);
+ crown.position.set(x+2,10*scale,z);crown.rotation.z=(i%2?.13:-.13);scene.add(crown);
+ for(let j=0;j<4;j++){const tree=new THREE.Mesh(crownGeo,leaf[(i+j)%leaf.length]);tree.position.set(x-8*scale+j*4*scale,8*scale,z+((j%2)*3-1)*scale);tree.scale.set(2.4*scale,3.8*scale,2.4*scale);scene.add(tree)}
+}
+const sunsetSun=new THREE.Mesh(new THREE.SphereGeometry(10,32,24),new THREE.MeshBasicMaterial({color:"#ffe0ad"}));
+sunsetSun.position.set(-34,34,-224);scene.add(sunsetSun);
+const sunHalo=new THREE.Mesh(new THREE.SphereGeometry(16,32,24),new THREE.MeshBasicMaterial({color:"#ffb879",transparent:true,opacity:.16,depthWrite:false}));
+sunHalo.position.copy(sunsetSun.position);scene.add(sunHalo);
+
 
 
 const inventoryPanel=document.querySelector("#inventory"),dialogue=document.querySelector("#dialogue"),dialogueName=document.querySelector("#dialogue-name"),dialogueText=document.querySelector("#dialogue-text"),interactHint=document.querySelector("#interact-hint"),objectiveTitle=document.querySelector("#objective-title"),objectiveText=document.querySelector("#objective-text");
