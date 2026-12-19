@@ -18,6 +18,10 @@ var collected_berries := 0
 var mira_spoken := false
 var time_of_day := 0.0
 var fire_light: OmniLight3D
+var mira_node: Node3D
+var mira_torso: MeshInstance3D
+var mira_left_arm: Node3D
+var mira_right_arm: Node3D
 
 func _ready() -> void:
 	_build_world()
@@ -28,6 +32,11 @@ func _process(delta: float) -> void:
 	time_of_day += delta
 	if fire_light:
 		fire_light.light_energy = 2.8 + sin(time_of_day * 5.2) * 0.35
+	if mira_node and is_instance_valid(mira_node):
+		mira_node.rotation.y = sin(time_of_day * 0.42) * 0.035
+		mira_torso.scale.y = 1.0 + sin(time_of_day * 1.5) * 0.012
+		mira_left_arm.rotation.x = sin(time_of_day * 1.1) * 0.035
+		mira_right_arm.rotation.x = -sin(time_of_day * 1.1 + 0.7) * 0.035
 	if player and is_instance_valid(player) and not dialogue_open and not inventory_open:
 		nearby_mira = player.global_position.distance_to(Vector3(5, 0, -13)) < 3.2
 		if status_label:
@@ -508,34 +517,99 @@ func _add_camp() -> void:
 	add_child(fire_light)
 
 func _add_mira() -> void:
-	var mira := Node3D.new()
-	mira.name = "Mira"
-	mira.position = Vector3(5, 0, -13)
-	var torso := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.34
-	capsule.height = 1.45
-	torso.mesh = capsule
-	torso.position.y = 1.0
-	torso.material_override = _material("#718c79")
-	mira.add_child(torso)
-	var head := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.24
-	sphere.height = 0.48
-	head.mesh = sphere
-	head.position.y = 1.9
-	head.material_override = _material("#c99d7b")
-	mira.add_child(head)
-	var hair := MeshInstance3D.new()
-	var hair_mesh := SphereMesh.new()
-	hair_mesh.radius = 0.25
-	hair_mesh.height = 0.34
-	hair.mesh = hair_mesh
-	hair.position.y = 2.04
-	hair.material_override = _material("#342a25")
-	mira.add_child(hair)
-	add_child(mira)
+	mira_node = Node3D.new()
+	mira_node.name = "Mira"
+	mira_node.position = Vector3(5, 0, -13)
+
+	# Layered outdoor clothing gives the character a readable silhouette.
+	mira_torso = _add_capsule_part(mira_node, "CanvasFieldJacket", Vector3(0, 1.12, 0), 0.36, 1.38, "#526f60")
+	var front_panel := MeshInstance3D.new()
+	var coat_mesh := BoxMesh.new()
+	coat_mesh.size = Vector3(0.48, 0.72, 0.13)
+	front_panel.mesh = coat_mesh
+	front_panel.position = Vector3(0, 1.08, -0.29)
+	front_panel.material_override = _material("#617d6b")
+	mira_node.add_child(front_panel)
+
+	var backpack := MeshInstance3D.new()
+	var pack_mesh := BoxMesh.new()
+	pack_mesh.size = Vector3(0.52, 0.72, 0.28)
+	backpack.mesh = pack_mesh
+	backpack.position = Vector3(0, 1.18, 0.34)
+	backpack.material_override = _material("#554936")
+	mira_node.add_child(backpack)
+	var pack_top := MeshInstance3D.new()
+	var pack_top_mesh := BoxMesh.new()
+	pack_top_mesh.size = Vector3(0.42, 0.18, 0.3)
+	pack_top.mesh = pack_top_mesh
+	pack_top.position = Vector3(0, 1.57, 0.34)
+	pack_top.material_override = _material("#6b5b40")
+	mira_node.add_child(pack_top)
+
+	var scarf := MeshInstance3D.new()
+	var scarf_mesh := TorusMesh.new()
+	scarf_mesh.inner_radius = 0.22
+	scarf_mesh.outer_radius = 0.31
+	scarf.mesh = scarf_mesh
+	scarf.position = Vector3(0, 1.76, 0)
+	scarf.rotation.x = deg_to_rad(90.0)
+	scarf.material_override = _material("#b47c4c")
+	mira_node.add_child(scarf)
+
+	var head := _add_sphere_part(mira_node, "Face", Vector3(0, 2.02, 0), Vector3(0.25, 0.29, 0.24), "#c99d7b")
+	var hair := _add_sphere_part(mira_node, "HairCap", Vector3(0, 2.17, 0.015), Vector3(0.27, 0.19, 0.27), "#342a25")
+	for side in [-1.0, 1.0]:
+		_add_sphere_part(mira_node, "HairLock", Vector3(side * 0.21, 2.0, -0.015), Vector3(0.09, 0.25, 0.11), "#342a25")
+	_add_sphere_part(mira_node, "Nose", Vector3(0, 2.0, -0.235), Vector3(0.045, 0.055, 0.045), "#b9876d")
+
+	mira_left_arm = Node3D.new()
+	mira_left_arm.position = Vector3(-0.39, 1.55, 0)
+	mira_node.add_child(mira_left_arm)
+	_add_capsule_part(mira_left_arm, "LeftSleeve", Vector3(0, -0.34, 0), 0.145, 0.78, "#496757")
+	_add_sphere_part(mira_left_arm, "LeftGlove", Vector3(0, -0.76, -0.01), Vector3(0.13, 0.13, 0.13), "#443d32")
+
+	mira_right_arm = Node3D.new()
+	mira_right_arm.position = Vector3(0.39, 1.55, 0)
+	mira_node.add_child(mira_right_arm)
+	_add_capsule_part(mira_right_arm, "RightSleeve", Vector3(0, -0.34, 0), 0.145, 0.78, "#496757")
+	_add_sphere_part(mira_right_arm, "RightGlove", Vector3(0, -0.76, -0.01), Vector3(0.13, 0.13, 0.13), "#443d32")
+
+	for side in [-1.0, 1.0]:
+		_add_capsule_part(mira_node, "Trousers", Vector3(side * 0.16, 0.43, 0), 0.145, 0.72, "#393f39")
+		var boot := MeshInstance3D.new()
+		var boot_mesh := BoxMesh.new()
+		boot_mesh.size = Vector3(0.25, 0.16, 0.38)
+		boot.mesh = boot_mesh
+		boot.position = Vector3(side * 0.16, 0.09, -0.055)
+		boot.material_override = _material("#302b25")
+		mira_node.add_child(boot)
+
+	add_child(mira_node)
+
+func _add_capsule_part(parent: Node3D, part_name: String, at: Vector3, radius: float, height: float, color_value: String) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	part.mesh = mesh
+	part.position = at
+	part.material_override = _material(color_value)
+	parent.add_child(part)
+	return part
+
+func _add_sphere_part(parent: Node3D, part_name: String, at: Vector3, dimensions: Vector3, color_value: String) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	var mesh := SphereMesh.new()
+	mesh.radial_segments = 12
+	mesh.rings = 8
+	part.mesh = mesh
+	part.position = at
+	part.scale = dimensions
+	part.material_override = _material(color_value)
+	parent.add_child(part)
+	return part
 
 func _material(color_value: String) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
