@@ -311,17 +311,56 @@ func _make_leaf_mesh() -> ArrayMesh:
 	var base := Vector3(0.0, 0.0, -0.48)
 	var tip := Vector3(0.0, 0.025, 0.52)
 	var center := Vector3(0.0, 0.085, 0.0)
-	var left_mid := Vector3(-0.22, 0.025, -0.12)
-	var right_mid := Vector3(0.22, 0.025, -0.12)
-	var left_top := Vector3(-0.16, 0.045, 0.25)
-	var right_top := Vector3(0.16, 0.045, 0.25)
-	var points := [base, left_mid, left_top, tip, right_top, right_mid]
+	var points := [
+		base,
+		Vector3(-0.22, 0.025, -0.12),
+		Vector3(-0.16, 0.045, 0.25),
+		tip,
+		Vector3(0.16, 0.045, 0.25),
+		Vector3(0.22, 0.025, -0.12)
+	]
+	var uvs := [
+		Vector2(0.5, 0.0), Vector2(0.0, 0.34),
+		Vector2(0.14, 0.76), Vector2(0.5, 1.0),
+		Vector2(0.86, 0.76), Vector2(1.0, 0.34)
+	]
 	for i in range(points.size()):
+		st.set_uv(Vector2(0.5, 0.5))
 		st.add_vertex(center)
+		st.set_uv(uvs[i])
 		st.add_vertex(points[i])
+		st.set_uv(uvs[(i + 1) % points.size()])
 		st.add_vertex(points[(i + 1) % points.size()])
 	st.generate_normals()
 	return st.commit()
+
+func _make_leaf_material() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+float line_mask(float value, float width) {
+	return 1.0 - smoothstep(width, width + 0.025, abs(value));
+}
+void fragment() {
+	float center_vein = line_mask(UV.x - 0.5, 0.018);
+	float side_veins = 0.0;
+	for (int i = 1; i < 6; i++) {
+		float row = float(i) / 6.0;
+		float distance_to_row = abs(UV.y - row);
+		float diagonal = abs(abs(UV.x - 0.5) - (UV.y - row) * 0.30);
+		side_veins = max(side_veins, (1.0 - smoothstep(0.0, 0.018, diagonal)) * (1.0 - smoothstep(0.0, 0.025, distance_to_row)));
+	}
+	vec3 leaf_color = mix(vec3(0.48, 0.25, 0.085), vec3(0.78, 0.52, 0.20), UV.y * 0.42 + 0.18);
+	leaf_color *= 0.92 + sin(UV.y * 48.0 + UV.x * 17.0) * 0.045;
+	vec3 vein_color = vec3(0.32, 0.20, 0.075);
+	ALBEDO = mix(leaf_color, vein_color, max(center_vein, side_veins * 0.72));
+	ROUGHNESS = 0.82;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	return mat
 
 func _add_falling_leaves() -> void:
 	var particles := GPUParticles3D.new()
@@ -343,15 +382,18 @@ func _add_falling_leaves() -> void:
 	process.angular_velocity_max = 2.0
 	process.scale_min = 0.48
 	process.scale_max = 1.0
+	var leaf_gradient := Gradient.new()
+	leaf_gradient.set_color(0, Color("#bd7737"))
+	leaf_gradient.add_point(0.48, Color("#d6a64f"))
+	leaf_gradient.set_color(1, Color("#7d6a35"))
+	var leaf_ramp := GradientTexture1D.new()
+	leaf_ramp.gradient = leaf_gradient
+	process.color_ramp = leaf_ramp
 	process.damping_min = 0.05
 	process.damping_max = 0.18
 	particles.process_material = process
 	var leaf := _make_leaf_mesh()
-	var leaf_material := StandardMaterial3D.new()
-	leaf_material.albedo_color = Color("#a77b3f")
-	leaf_material.roughness = 0.78
-	leaf_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	leaf_material.vertex_color_use_as_albedo = false
+	var leaf_material := _make_leaf_material()
 	particles.draw_pass_1 = leaf
 	particles.material_override = leaf_material
 	add_child(particles)
