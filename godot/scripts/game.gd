@@ -299,6 +299,7 @@ func _add_understory(rng: RandomNumberGenerator) -> void:
 	grass_instance.material_override = grass_mat
 	add_child(grass_instance)
 
+	_add_ferns(rng)
 	var rock_mat := _material("#62645a")
 	var moss_mat := _material("#465c3d")
 	for i in range(75):
@@ -313,6 +314,44 @@ func _add_understory(rng: RandomNumberGenerator) -> void:
 		rock.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(0.0, TAU), rng.randf_range(-0.2, 0.2))
 		rock.material_override = moss_mat if i % 4 == 0 else rock_mat
 		add_child(rock)
+
+func _add_ferns(rng: RandomNumberGenerator) -> void:
+	var fern_leaf := _make_leaf_mesh()
+	var fern_material := _material("#456b42")
+	var fern_multi := MultiMesh.new()
+	fern_multi.transform_format = MultiMesh.TRANSFORM_3D
+	fern_multi.mesh = fern_leaf
+	var fern_count := 24
+	var fronds_per_fern := 5
+	var leaflets_per_frond := 9
+	fern_multi.instance_count = fern_count * fronds_per_fern * leaflets_per_frond * 2
+	var instance_index := 0
+	for fern_index in range(fern_count):
+		var fern_x := rng.randf_range(-78.0, 78.0)
+		var fern_z := rng.randf_range(-92.0, 68.0)
+		var fern_size := rng.randf_range(0.7, 1.35)
+		for frond_index in range(fronds_per_fern):
+			var frond_angle := TAU * float(frond_index) / float(fronds_per_fern) + rng.randf_range(-0.2, 0.2)
+			for leaflet_index in range(leaflets_per_frond):
+				var progress := float(leaflet_index + 1) / float(leaflets_per_frond + 1)
+				var radius := progress * 0.9 * fern_size
+				for side in [-1.0, 1.0]:
+					var leaf_angle := frond_angle + side * 0.82
+					var position := Vector3(
+						fern_x + cos(frond_angle) * radius,
+						0.16 + sin(progress * PI * 0.72) * 0.42 * fern_size,
+						fern_z + sin(frond_angle) * radius
+					)
+					position += Vector3(cos(leaf_angle), 0.0, sin(leaf_angle)) * 0.16 * fern_size
+					var basis := Basis.from_euler(Vector3(deg_to_rad(-18.0), -leaf_angle, deg_to_rad(side * 13.0)))
+					basis = basis.scaled(Vector3(0.19, 0.07, 0.34) * fern_size)
+					fern_multi.set_instance_transform(instance_index, Transform3D(basis, position))
+					instance_index += 1
+	var fern_instance := MultiMeshInstance3D.new()
+	fern_instance.multimesh = fern_multi
+	fern_instance.material_override = fern_material
+	fern_instance.name = "FernUnderstory"
+	add_child(fern_instance)
 
 func _make_grass_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
