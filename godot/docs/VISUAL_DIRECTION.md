@@ -17,6 +17,22 @@ The forest should feel alive, tactile and layered rather than like a field of si
 - Part 2 introduces the second survivor only after the first section has had room to breathe (for example, after the first night and a new trail or distant signal is discovered). The reveal should feel earned and mysterious, not like another character appears immediately at the opening camp.
 - Keep the second survivor out of the opening cinematic, camp layout and early dialogue. Build anticipation with environmental clues first; do not reveal their identity before the planned encounter.
 
+## Episode 01 — target playtime and pacing
+
+Target completion time: **60–120 minutes** for a first-time player who follows the main objectives. Exploration-focused players may take longer; never pad the runtime with repetitive resource grinding.
+
+Suggested pacing:
+- Opening cinematic and first contact with Mira: 5–10 minutes.
+- Learn the forest and gather first supplies: 10–15 minutes.
+- Establish and improve the camp: 15–20 minutes.
+- First evening, fire, and a longer character conversation: 10–15 minutes.
+- Explore the nearby trail and investigate environmental clues: 10–15 minutes.
+- Food and shelter preparation, with optional discoveries: 15–20 minutes.
+- A meaningful story discovery and a gradual lead toward the next section: 10–15 minutes.
+- Closing sequence: 5–10 minutes.
+
+The second survivor must not appear in the opening or immediately after the first meeting with Mira. The first part should let the player build trust with Mira and understand the forest. The second survivor's introduction belongs later, after the first night and several earned story beats. Use optional exploration, environmental storytelling, and dialogue variation to support the 1–2 hour target without forcing every player to complete every optional task.
+
 ## Episode 02 — Frozen Frontier
 Keep snowfall out of Wilderness. The winter episode will have its own weather profile:
 - small snowflakes at different depths and speeds;
