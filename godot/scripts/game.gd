@@ -408,7 +408,7 @@ func _build_hud() -> void:
 func _start_game() -> void:
 	menu_root.visible = false
 	player = PLAYER_SCRIPT.new()
-	player.position = Vector3(0, 1.2, 0)
+	player.position = Vector3(0, 0.0, 0)
 	add_child(player)
 	objective_label.text = "ТЕКУЩАЯ ЦЕЛЬ\nНайди Миру у костра"
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
