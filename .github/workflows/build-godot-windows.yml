@@ -40,7 +40,7 @@ jobs:
       - name: Export Windows build
         run: |
           mkdir -p godot/build
-          Godot_v4.8-stable_linux.x86_64 --headless --path godot --export-release "Windows Desktop" godot/build/VOXELIUM-Wilderness.exe
+          Godot_v4.8-stable_linux.x86_64 --headless --path godot --export-release "Windows Desktop" build/VOXELIUM-Wilderness.exe
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
