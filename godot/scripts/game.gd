@@ -75,9 +75,22 @@ func _build_world() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.ambient_light_energy = 0.72
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# Layered distance haze plus true volumetric atmosphere (Forward+ renderer).
 	environment.fog_enabled = true
-	environment.fog_light_color = Color("#a8a99a")
-	environment.fog_density = 0.008
+	environment.fog_light_color = Color("#b5b4a2")
+	environment.fog_sun_scatter = 0.16
+	environment.fog_density = 0.0018
+	environment.fog_aerial_perspective = 0.72
+	environment.fog_sky_affect = 0.8
+	environment.volumetric_fog_enabled = true
+	environment.volumetric_fog_density = 0.025
+	environment.volumetric_fog_albedo = Color("#b5b7a3")
+	environment.volumetric_fog_emission = Color("#161c18")
+	environment.volumetric_fog_emission_energy = 0.08
+	environment.volumetric_fog_length = 110.0
+	environment.volumetric_fog_detail_spread = 2.2
+	environment.volumetric_fog_gi_inject = 0.35
+	environment.volumetric_fog_anisotropy = 0.58
 	world_env.environment = environment
 	add_child(world_env)
 
@@ -133,22 +146,91 @@ func _add_water() -> void:
 	add_child(water)
 
 func _add_hills() -> void:
-	var colors := [Color("#52624c"), Color("#64715a"), Color("#77806a")]
-	for i in range(13):
-		var hill := MeshInstance3D.new()
-		var sphere := SphereMesh.new()
-		sphere.radius = 1.0
-		sphere.height = 2.0
-		hill.mesh = sphere
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = colors[i % colors.size()]
-		mat.roughness = 1.0
-		hill.material_override = mat
-		var x := -90.0 + float(i) * 15.0
-		var z := -92.0 - float(i % 3) * 8.0
-		hill.position = Vector3(x, 9.0 + float(i % 4) * 2.0, z)
-		hill.scale = Vector3(12.0 + float(i % 3) * 5.0, 17.0 + float(i % 5) * 3.0, 12.0)
-		add_child(hill)
+	# Build distant mountain ridges from real 3D terrain meshes, not billboard-like spheres.
+	var ridge_specs := [
+		{"position": Vector3(-48.0, -1.5, -112.0), "width": 76.0, "depth": 35.0, "height": 34.0, "seed": 12},
+		{"position": Vector3(30.0, -2.0, -126.0), "width": 91.0, "depth": 42.0, "height": 43.0, "seed": 28},
+		{"position": Vector3(108.0, -3.0, -116.0), "width": 70.0, "depth": 38.0, "height": 31.0, "seed": 41}
+	]
+	for spec in ridge_specs:
+		var ridge := MeshInstance3D.new()
+		ridge.name = "DistantMountainRidge"
+		ridge.mesh = _make_mountain_mesh(int(spec.seed), float(spec.width), float(spec.depth), float(spec.height))
+		ridge.position = spec.position
+		var material := StandardMaterial3D.new()
+		material.vertex_color_use_as_albedo = true
+		material.roughness = 1.0
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ridge.material_override = material
+		add_child(ridge)
+
+func _make_mountain_mesh(seed_value: int, width: float, depth: float, peak_height: float) -> ArrayMesh:
+	var noise := FastNoiseLite.new()
+	noise.seed = seed_value
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = 0.035
+	noise.fractal_octaves = 4
+	noise.fractal_lacunarity = 2.1
+	noise.fractal_gain = 0.48
+
+	const GRID_X := 48
+	const GRID_Z := 30
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var peak_centers := [
+		Vector2(-0.82, 0.28), Vector2(-0.48, 0.66),
+		Vector2(-0.12, 0.34), Vector2(0.25, 0.72),
+		Vector2(0.58, 0.40), Vector2(0.88, 0.68)
+	]
+	for z_index in range(GRID_Z + 1):
+		var v := float(z_index) / float(GRID_Z)
+		var local_z := (v - 0.5) * depth
+		for x_index in range(GRID_X + 1):
+			var u := float(x_index) / float(GRID_X)
+			var local_x := (u - 0.5) * width
+			var ridge_profile := 0.0
+			for peak in peak_centers:
+				var dx := (u - peak.x) / 0.19
+				var dz := (v - peak.y) / 0.30
+				var peak_shape := exp(-(dx * dx * 1.35 + dz * dz * 0.72))
+				ridge_profile = maxf(ridge_profile, peak_shape)
+			var edge_fade := sin(PI * u) * sin(PI * v)
+			edge_fade = pow(maxf(edge_fade, 0.0), 0.48)
+			var broad_noise := noise.get_noise_2d(local_x, local_z) * 0.13
+			var crag_noise := noise.get_noise_2d(local_x * 2.8 + 93.0, local_z * 2.8 - 41.0) * 0.045
+			var height := maxf(0.0, (0.12 + ridge_profile * 0.88 + broad_noise + crag_noise) * edge_fade) * peak_height
+			# Carve a few narrow gullies into the ridge face.
+			var gully := absf(sin(local_x * 0.19 + noise.get_noise_2d(local_x, local_z) * 2.0))
+			height -= pow(maxf(0.0, 0.20 - gully), 2.0) * peak_height * 0.42
+			height = maxf(0.0, height)
+			vertices.append(Vector3(local_x, height, local_z))
+			var rock_noise := noise.get_noise_2d(local_x * 0.22, local_z * 0.22)
+			var altitude := clampf(height / peak_height, 0.0, 1.0)
+			var low := Color("#405347").lerp(Color("#68705e"), clampf(rock_noise * 0.5 + 0.5, 0.0, 1.0) * 0.28)
+			var high := Color("#777a70").lerp(Color("#a09b88"), clampf(rock_noise * 0.5 + 0.5, 0.0, 1.0) * 0.42)
+			var snowline := smoothstep(0.78, 0.98, altitude)
+			colors.append(low.lerp(high, snowline * 0.72 + altitude * 0.16))
+
+	for z_index in range(GRID_Z):
+		for x_index in range(GRID_X):
+			var i := z_index * (GRID_X + 1) + x_index
+			indices.append(i)
+			indices.append(i + GRID_X + 1)
+			indices.append(i + 1)
+			indices.append(i + 1)
+			indices.append(i + GRID_X + 1)
+			indices.append(i + GRID_X + 2)
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, StandardMaterial3D.new())
+	return mesh
 
 func _add_forest() -> void:
 	var rng := RandomNumberGenerator.new()
