@@ -144,43 +144,217 @@ func _add_hills() -> void:
 func _add_forest() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 81377
-	var trunk_mat := _material("#514234")
-	var leaf_mats := [_material("#294735"), _material("#36583e"), _material("#496747")]
-	for i in range(190):
+	var bark_mat := _make_bark_material()
+	var leaf_mats := [
+		_material("#263f30"), _material("#31513a"),
+		_material("#3d6041"), _material("#526b43"),
+		_material("#68734a")
+	]
+	for i in range(150):
 		var angle := rng.randf_range(0.0, TAU)
-		var radius := rng.randf_range(17.0, 94.0)
+		var radius := rng.randf_range(18.0, 96.0)
 		var x := cos(angle) * radius
 		var z := sin(angle) * radius - 18.0
-		if absf(x - 5.0) < 10.0 and z > -26.0 and z < -4.0:
+		if absf(x - 5.0) < 11.0 and z > -29.0 and z < -3.0:
 			continue
-		_add_tree(Vector3(x, 0, z), rng.randf_range(0.75, 1.45), trunk_mat, leaf_mats[rng.randi_range(0, 2)], rng)
+		_add_tree(Vector3(x, 0, z), rng.randf_range(0.78, 1.48), bark_mat, leaf_mats, rng)
+	_add_understory(rng)
+	_add_falling_leaves()
 
-func _add_tree(at: Vector3, scale_value: float, trunk_mat: Material, leaf_mat: Material, rng: RandomNumberGenerator) -> void:
+func _make_bark_material() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+varying vec3 local_position;
+void vertex() {
+	local_position = VERTEX;
+}
+float hash31(vec3 p) {
+	p = fract(p * 0.1031);
+	p += dot(p, p.yzx + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+void fragment() {
+	float vertical_grain = sin(UV.y * 190.0 + sin(UV.x * 31.0) * 2.4);
+	float fine_grain = sin(UV.y * 410.0 + UV.x * 47.0);
+	float noise_value = hash31(floor(local_position * 13.0));
+	float groove = smoothstep(0.35, 0.9, vertical_grain * 0.5 + 0.5);
+	vec3 dark_bark = vec3(0.105, 0.073, 0.047);
+	vec3 warm_bark = vec3(0.30, 0.205, 0.125);
+	vec3 bark = mix(dark_bark, warm_bark, 0.38 + groove * 0.32 + noise_value * 0.18);
+	bark *= 0.94 + fine_grain * 0.055;
+	ALBEDO = bark;
+	ROUGHNESS = 0.94;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	return mat
+
+func _add_tree(at: Vector3, scale_value: float, bark_mat: Material, leaf_mats: Array, rng: RandomNumberGenerator) -> void:
 	var tree := Node3D.new()
 	tree.position = at
 	tree.rotation.y = rng.randf_range(0.0, TAU)
 	var trunk := MeshInstance3D.new()
 	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = 0.16
-	cylinder.bottom_radius = 0.34
-	cylinder.height = 6.8
+	cylinder.top_radius = 0.19
+	cylinder.bottom_radius = 0.39
+	cylinder.height = 7.4
+	cylinder.radial_segments = 12
 	trunk.mesh = cylinder
-	trunk.position.y = 3.4 * scale_value
+	trunk.position.y = 3.7 * scale_value
 	trunk.scale = Vector3.ONE * scale_value
-	trunk.material_override = trunk_mat
+	trunk.material_override = bark_mat
 	tree.add_child(trunk)
-	for j in range(4):
+
+	# Exposed roots make the tree sit naturally in the forest floor.
+	for root_index in range(5):
+		var root := MeshInstance3D.new()
+		var root_mesh := CylinderMesh.new()
+		root_mesh.top_radius = 0.055
+		root_mesh.bottom_radius = 0.19
+		root_mesh.height = 1.55
+		root.mesh = root_mesh
+		var root_angle := TAU * float(root_index) / 5.0
+		root.position = Vector3(cos(root_angle) * 0.43, 0.28 * scale_value, sin(root_angle) * 0.43)
+		root.rotation = Vector3(0.0, -root_angle, deg_to_rad(66.0))
+		root.scale = Vector3.ONE * scale_value
+		root.material_override = bark_mat
+		tree.add_child(root)
+
+	# Angled branches break up the silhouette and carry the canopy.
+	for branch_index in range(4):
+		var branch := MeshInstance3D.new()
+		var branch_mesh := CylinderMesh.new()
+		branch_mesh.top_radius = 0.045
+		branch_mesh.bottom_radius = 0.13
+		branch_mesh.height = 2.5
+		branch.mesh = branch_mesh
+		var branch_angle := float(branch_index) * TAU / 4.0 + rng.randf_range(-0.25, 0.25)
+		branch.position = Vector3(cos(branch_angle) * 0.72, (4.0 + float(branch_index) * 0.48) * scale_value, sin(branch_angle) * 0.72)
+		branch.rotation = Vector3(cos(branch_angle) * deg_to_rad(-48.0), -branch_angle, sin(branch_angle) * deg_to_rad(48.0))
+		branch.scale = Vector3.ONE * scale_value
+		branch.material_override = bark_mat
+		tree.add_child(branch)
+
+	# Layered, irregular crowns use several overlapping volumes and varied tones.
+	for crown_index in range(11):
 		var crown := MeshInstance3D.new()
 		var sphere := SphereMesh.new()
-		sphere.radius = 1.65
-		sphere.height = 3.4
+		sphere.radius = rng.randf_range(1.05, 1.75)
+		sphere.height = sphere.radius * 1.9
+		sphere.radial_segments = 12
+		sphere.rings = 7
 		crown.mesh = sphere
-		var a := float(j) * TAU / 4.0
-		crown.position = Vector3(cos(a) * 0.85, (5.4 + float(j % 2) * 1.1) * scale_value, sin(a) * 0.72)
-		crown.scale = Vector3.ONE * scale_value * rng.randf_range(0.9, 1.2)
-		crown.material_override = leaf_mat
+		var crown_angle := rng.randf_range(0.0, TAU)
+		var crown_radius := rng.randf_range(0.0, 1.7)
+		crown.position = Vector3(cos(crown_angle) * crown_radius, rng.randf_range(5.1, 8.3) * scale_value, sin(crown_angle) * crown_radius)
+		crown.scale = Vector3(rng.randf_range(0.9, 1.35), rng.randf_range(0.8, 1.18), rng.randf_range(0.9, 1.3)) * scale_value
+		crown.material_override = leaf_mats[rng.randi_range(0, leaf_mats.size() - 1)]
 		tree.add_child(crown)
 	add_child(tree)
+
+func _add_understory(rng: RandomNumberGenerator) -> void:
+	var grass_mesh := _make_grass_mesh()
+	var grass_mat := _material("#71804c")
+	var grass_multi := MultiMesh.new()
+	grass_multi.transform_format = MultiMesh.TRANSFORM_3D
+	grass_multi.mesh = grass_mesh
+	grass_multi.instance_count = 950
+	for i in range(grass_multi.instance_count):
+		var x := rng.randf_range(-92.0, 92.0)
+		var z := rng.randf_range(-108.0, 82.0)
+		var transform := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.55, 1.35)), Vector3(x, 0.04, z))
+		grass_multi.set_instance_transform(i, transform)
+	var grass_instance := MultiMeshInstance3D.new()
+	grass_instance.multimesh = grass_multi
+	grass_instance.material_override = grass_mat
+	add_child(grass_instance)
+
+	var rock_mat := _material("#62645a")
+	var moss_mat := _material("#465c3d")
+	for i in range(75):
+		var rock := MeshInstance3D.new()
+		var rock_mesh := SphereMesh.new()
+		rock_mesh.radial_segments = 7
+		rock_mesh.rings = 4
+		rock.mesh = rock_mesh
+		var size_value := rng.randf_range(0.25, 1.05)
+		rock.scale = Vector3(size_value * rng.randf_range(0.8, 1.5), size_value * 0.55, size_value)
+		rock.position = Vector3(rng.randf_range(-90.0, 90.0), size_value * 0.22, rng.randf_range(-100.0, 75.0))
+		rock.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(0.0, TAU), rng.randf_range(-0.2, 0.2))
+		rock.material_override = moss_mat if i % 4 == 0 else rock_mat
+		add_child(rock)
+
+func _make_grass_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for blade_index in range(3):
+		var angle := float(blade_index) * TAU / 3.0
+		var side := Vector3(cos(angle), 0.0, sin(angle)) * 0.11
+		var forward := Vector3(-sin(angle), 0.0, cos(angle))
+		var base := Vector3.ZERO
+		var tip := forward * 0.18 + Vector3.UP * 0.58
+		var left := base - side
+		var right := base + side
+		st.set_normal(Vector3.UP)
+		st.add_vertex(left)
+		st.add_vertex(right)
+		st.add_vertex(tip)
+	st.generate_normals()
+	return st.commit()
+
+func _make_leaf_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base := Vector3(0.0, 0.0, -0.48)
+	var tip := Vector3(0.0, 0.025, 0.52)
+	var center := Vector3(0.0, 0.085, 0.0)
+	var left_mid := Vector3(-0.22, 0.025, -0.12)
+	var right_mid := Vector3(0.22, 0.025, -0.12)
+	var left_top := Vector3(-0.16, 0.045, 0.25)
+	var right_top := Vector3(0.16, 0.045, 0.25)
+	var points := [base, left_mid, left_top, tip, right_top, right_mid]
+	for i in range(points.size()):
+		st.add_vertex(center)
+		st.add_vertex(points[i])
+		st.add_vertex(points[(i + 1) % points.size()])
+	st.generate_normals()
+	return st.commit()
+
+func _add_falling_leaves() -> void:
+	var particles := GPUParticles3D.new()
+	particles.name = "AutumnLeavesInTheBreeze"
+	particles.amount = 105
+	particles.lifetime = 11.0
+	particles.preprocess = 5.0
+	particles.position = Vector3(0.0, 5.5, -12.0)
+	particles.visibility_aabb = AABB(Vector3(-32, -10, -32), Vector3(64, 28, 64))
+	var process := ParticleProcessMaterial.new()
+	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	process.emission_box_extents = Vector3(25.0, 8.0, 25.0)
+	process.direction = Vector3(0.6, -0.8, 0.15)
+	process.spread = 48.0
+	process.initial_velocity_min = 0.18
+	process.initial_velocity_max = 0.8
+	process.gravity = Vector3(0.0, -0.12, 0.0)
+	process.angular_velocity_min = -2.0
+	process.angular_velocity_max = 2.0
+	process.scale_min = 0.48
+	process.scale_max = 1.0
+	process.damping_min = 0.05
+	process.damping_max = 0.18
+	particles.process_material = process
+	var leaf := _make_leaf_mesh()
+	var leaf_material := StandardMaterial3D.new()
+	leaf_material.albedo_color = Color("#a77b3f")
+	leaf_material.roughness = 0.78
+	leaf_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	leaf_material.vertex_color_use_as_albedo = false
+	particles.draw_pass_1 = leaf
+	particles.material_override = leaf_material
+	add_child(particles)
 
 func _add_camp() -> void:
 	var cabin := Node3D.new()
