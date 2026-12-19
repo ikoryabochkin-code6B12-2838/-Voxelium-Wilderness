@@ -598,6 +598,23 @@ func _add_camp() -> void:
 	fire_light.omni_range = 12.0
 	add_child(fire_light)
 
+	_add_camp_companion()
+
+func _add_camp_companion() -> void:
+	# A second survivor gives the opening sequence the two-person camp scene.
+	var companion := Node3D.new()
+	companion.name = "UnknownSurvivor"
+	companion.position = Vector3(1.8, 0.0, -15.2)
+	companion.rotation.y = deg_to_rad(-28.0)
+	_add_capsule_part(companion, "WornCoat", Vector3(0, 1.05, 0), 0.34, 1.3, "#454f4c")
+	_add_sphere_part(companion, "Head", Vector3(0, 1.94, 0), Vector3(0.24, 0.28, 0.23), "#b9896d")
+	_add_sphere_part(companion, "Hood", Vector3(0, 2.12, 0.04), Vector3(0.28, 0.22, 0.27), "#343b39")
+	_add_capsule_part(companion, "LeftSleeve", Vector3(-0.38, 1.35, 0), 0.13, 0.72, "#3c4844")
+	_add_capsule_part(companion, "RightSleeve", Vector3(0.38, 1.35, 0), 0.13, 0.72, "#3c4844")
+	_add_capsule_part(companion, "LeftLeg", Vector3(-0.15, 0.38, 0), 0.14, 0.68, "#343a37")
+	_add_capsule_part(companion, "RightLeg", Vector3(0.15, 0.38, 0), 0.14, 0.68, "#343a37")
+	add_child(companion)
+
 func _add_mira() -> void:
 	mira_node = Node3D.new()
 	mira_node.name = "Mira"
@@ -845,11 +862,94 @@ func _build_hud() -> void:
 
 func _start_game() -> void:
 	menu_root.visible = false
+	if player:
+		player.queue_free()
 	player = PLAYER_SCRIPT.new()
 	player.position = Vector3(0, 0.0, 0)
+	player.set_input_enabled(false)
 	add_child(player)
 	objective_label.text = "ТЕКУЩАЯ ЦЕЛЬ\nНайди Миру у костра"
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_play_intro_cutscene()
+
+func _play_intro_cutscene() -> void:
+	var cinematic_camera := Camera3D.new()
+	cinematic_camera.name = "IntroCinematicCamera"
+	cinematic_camera.fov = 58.0
+	add_child(cinematic_camera)
+	cinematic_camera.global_position = Vector3(-7.0, 10.0, -7.0)
+	cinematic_camera.look_at(Vector3(1.0, 1.2, -14.0), Vector3.UP)
+	cinematic_camera.current = true
+
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.0, 0.0, 0.0, 1.0)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cinematic_layer := CanvasLayer.new()
+	cinematic_layer.layer = 20
+	add_child(cinematic_layer)
+	cinematic_layer.add_child(overlay)
+
+	var caption := Label.new()
+	caption.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	caption.position = Vector2(-470, -112)
+	caption.size = Vector2(940, 70)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.add_theme_font_size_override("font_size", 23)
+	caption.add_theme_color_override("font_color", Color("#f4eddd"))
+	caption.text = "Где-то на краю дикой чащи..."
+	cinematic_layer.add_child(caption)
+
+	var fade_in := create_tween()
+	fade_in.tween_property(overlay, "color:a", 0.0, 1.5)
+	await fade_in.finished
+	await get_tree().create_timer(1.0).timeout
+
+	caption.text = "Небольшой лагерь. Двое незнакомцев. И лес, который не хочет отпускать."
+	var shot_one := create_tween()
+	shot_one.set_parallel(true)
+	shot_one.tween_property(cinematic_camera, "global_position", Vector3(1.0, 6.0, -5.0), 4.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	shot_one.tween_property(cinematic_camera, "rotation", Vector3(deg_to_rad(-22.0), deg_to_rad(8.0), 0.0), 4.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await shot_one.finished
+
+	caption.text = "МИРА: «Тише... Кажется, мы здесь не одни»."
+	var shot_two := create_tween()
+	shot_two.tween_property(cinematic_camera, "global_position", Vector3(4.0, 2.8, -10.0), 3.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	shot_two.tween_callback(func(): cinematic_camera.look_at(Vector3(4.0, 1.4, -14.0), Vector3.UP))
+	await shot_two.finished
+	await get_tree().create_timer(1.8).timeout
+
+	caption.text = "Тебе придётся выяснить, что произошло в этом лесу."
+	var shot_three := create_tween()
+	shot_three.tween_property(cinematic_camera, "global_position", Vector3(0.0, 2.4, -9.0), 2.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	shot_three.tween_callback(func(): cinematic_camera.look_at(Vector3(0.0, 1.0, -14.0), Vector3.UP))
+	await shot_three.finished
+	await get_tree().create_timer(1.2).timeout
+
+	caption.text = "ЭПИЗОД 01 · WILDERNESS"
+	var fade_out := create_tween()
+	fade_out.tween_property(overlay, "color:a", 1.0, 1.1)
+	await fade_out.finished
+	cinematic_camera.current = false
+	cinematic_camera.queue_free()
+	cinematic_layer.queue_free()
+	player.set_input_enabled(true)
+	player.camera.current = true
+	player.camera_pivot.rotation.x = -0.08
+	player.look_pitch = -0.08
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	await get_tree().create_timer(0.25).timeout
+	var fade_game := ColorRect.new()
+	fade_game.color = Color(0.0, 0.0, 0.0, 1.0)
+	fade_game.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var fade_layer := CanvasLayer.new()
+	fade_layer.layer = 20
+	add_child(fade_layer)
+	fade_layer.add_child(fade_game)
+	var reveal := create_tween()
+	reveal.tween_property(fade_game, "color:a", 0.0, 1.0)
+	await reveal.finished
+	fade_layer.queue_free()
 
 func _toggle_inventory() -> void:
 	inventory_open = not inventory_open
