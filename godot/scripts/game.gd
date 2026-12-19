@@ -598,22 +598,6 @@ func _add_camp() -> void:
 	fire_light.omni_range = 12.0
 	add_child(fire_light)
 
-	_add_camp_companion()
-
-func _add_camp_companion() -> void:
-	# A second survivor gives the opening sequence the two-person camp scene.
-	var companion := Node3D.new()
-	companion.name = "UnknownSurvivor"
-	companion.position = Vector3(1.8, 0.0, -15.2)
-	companion.rotation.y = deg_to_rad(-28.0)
-	_add_capsule_part(companion, "WornCoat", Vector3(0, 1.05, 0), 0.34, 1.3, "#454f4c")
-	_add_sphere_part(companion, "Head", Vector3(0, 1.94, 0), Vector3(0.24, 0.28, 0.23), "#b9896d")
-	_add_sphere_part(companion, "Hood", Vector3(0, 2.12, 0.04), Vector3(0.28, 0.22, 0.27), "#343b39")
-	_add_capsule_part(companion, "LeftSleeve", Vector3(-0.38, 1.35, 0), 0.13, 0.72, "#3c4844")
-	_add_capsule_part(companion, "RightSleeve", Vector3(0.38, 1.35, 0), 0.13, 0.72, "#3c4844")
-	_add_capsule_part(companion, "LeftLeg", Vector3(-0.15, 0.38, 0), 0.14, 0.68, "#343a37")
-	_add_capsule_part(companion, "RightLeg", Vector3(0.15, 0.38, 0), 0.14, 0.68, "#343a37")
-	add_child(companion)
 
 func _add_mira() -> void:
 	mira_node = Node3D.new()
@@ -905,14 +889,14 @@ func _play_intro_cutscene() -> void:
 	await fade_in.finished
 	await get_tree().create_timer(1.0).timeout
 
-	caption.text = "Небольшой лагерь. Двое незнакомцев. И лес, который не хочет отпускать."
+	caption.text = "Небольшой лагерь на краю чащи. И лес, который не хочет отпускать."
 	var shot_one := create_tween()
 	shot_one.set_parallel(true)
 	shot_one.tween_property(cinematic_camera, "global_position", Vector3(1.0, 6.0, -5.0), 4.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	shot_one.tween_property(cinematic_camera, "rotation", Vector3(deg_to_rad(-22.0), deg_to_rad(8.0), 0.0), 4.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await shot_one.finished
 
-	caption.text = "МИРА: «Тише... Кажется, мы здесь не одни»."
+	caption.text = "МИРА: «Тише... Ты слышал этот звук?»"
 	var shot_two := create_tween()
 	shot_two.tween_property(cinematic_camera, "global_position", Vector3(4.0, 2.8, -10.0), 3.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	shot_two.tween_callback(func(): cinematic_camera.look_at(Vector3(4.0, 1.4, -14.0), Vector3.UP))
