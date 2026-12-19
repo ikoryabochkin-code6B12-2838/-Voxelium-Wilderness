@@ -146,9 +146,11 @@ func _add_forest() -> void:
 	rng.seed = 81377
 	var bark_mat := _make_bark_material()
 	var leaf_mats := [
-		_material("#263f30"), _material("#31513a"),
-		_material("#3d6041"), _material("#526b43"),
-		_material("#68734a")
+		_make_canopy_material(Color("#263f30")),
+		_make_canopy_material(Color("#31513a")),
+		_make_canopy_material(Color("#3d6041")),
+		_make_canopy_material(Color("#526b43")),
+		_make_canopy_material(Color("#68734a"))
 	]
 	for i in range(150):
 		var angle := rng.randf_range(0.0, TAU)
@@ -160,6 +162,31 @@ func _add_forest() -> void:
 		_add_tree(Vector3(x, 0, z), rng.randf_range(0.78, 1.48), bark_mat, leaf_mats, rng)
 	_add_understory(rng)
 	_add_falling_leaves()
+
+func _make_canopy_material(tint: Color) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform vec4 canopy_tint : source_color;
+varying vec3 world_position;
+void vertex() {
+	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float height_weight = clamp(VERTEX.y / 3.0, 0.0, 1.0);
+	float breeze = sin(TIME * 1.15 + world_position.x * 0.22 + world_position.z * 0.17 + VERTEX.y) * 0.075;
+	VERTEX.x += breeze * height_weight;
+	VERTEX.z += cos(TIME * 0.82 + world_position.z * 0.19) * 0.045 * height_weight;
+}
+void fragment() {
+	float variation = sin(world_position.x * 0.8 + world_position.z * 0.63) * 0.07;
+	ALBEDO = canopy_tint.rgb * (0.94 + variation);
+	ROUGHNESS = 0.96;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("canopy_tint", tint)
+	return mat
 
 func _make_bark_material() -> ShaderMaterial:
 	var shader := Shader.new()
