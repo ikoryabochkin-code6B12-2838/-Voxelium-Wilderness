@@ -11,6 +11,9 @@ var dialogue_panel: PanelContainer
 var objective_label: Label
 var status_label: Label
 var nearby_mira := false
+var nearby_gatherable: Dictionary = {}
+var gatherables: Array[Dictionary] = []
+var quest_stage := 0
 var inventory_open := false
 var dialogue_open := false
 var collected_wood := 0
@@ -39,8 +42,22 @@ func _process(delta: float) -> void:
 		mira_right_arm.rotation.x = -sin(time_of_day * 1.1 + 0.7) * 0.035
 	if player and is_instance_valid(player) and not dialogue_open and not inventory_open:
 		nearby_mira = player.global_position.distance_to(Vector3(5, 0, -13)) < 3.2
+		nearby_gatherable = {}
+		var nearest_distance := 2.5
+		for entry in gatherables:
+			var item_node: Node3D = entry["node"]
+			if is_instance_valid(item_node):
+				var item_distance := player.global_position.distance_to(item_node.global_position)
+				if item_distance < nearest_distance:
+					nearest_distance = item_distance
+					nearby_gatherable = entry
 		if status_label:
-			status_label.text = "F  ПОГОВОРИТЬ С МИРОЙ" if nearby_mira else "WASD  ДВИЖЕНИЕ   ·   SHIFT  БЕГ   ·   E  ИНВЕНТАРЬ   ·   M  КАРТА"
+			if nearby_mira:
+				status_label.text = "F  ПОГОВОРИТЬ С МИРОЙ"
+			elif not nearby_gatherable.is_empty():
+				status_label.text = "F  СОБРАТЬ " + ("ВЕТКИ" if nearby_gatherable["kind"] == "wood" else "ЯГОДЫ")
+			else:
+				status_label.text = "WASD  ДВИЖЕНИЕ   ·   SHIFT  БЕГ   ·   E  ИНВЕНТАРЬ   ·   M  КАРТА"
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not player or not is_instance_valid(player):
@@ -48,8 +65,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_E and not dialogue_open:
 			_toggle_inventory()
-		elif event.keycode == KEY_F and nearby_mira and not inventory_open:
-			_open_mira_dialogue()
+		elif event.keycode == KEY_F and not inventory_open:
+			if nearby_mira:
+				_open_mira_dialogue()
+			elif not nearby_gatherable.is_empty():
+				_collect_gatherable()
 		elif event.keycode == KEY_M and not inventory_open and not dialogue_open:
 			_show_map()
 		elif event.keycode == KEY_ESCAPE:
@@ -107,6 +127,7 @@ func _build_world() -> void:
 	_add_hills()
 	_add_forest()
 	_add_camp()
+	_add_gatherables()
 	_add_mira()
 
 func _add_ground() -> void:
@@ -555,6 +576,79 @@ func _add_falling_leaves() -> void:
 	particles.material_override = leaf_material
 	add_child(particles)
 
+func _add_gatherables() -> void:
+	var wood_positions := [
+		Vector3(-5.0, 0.12, -8.0), Vector3(8.0, 0.12, -5.0),
+		Vector3(-8.0, 0.12, -18.0), Vector3(12.0, 0.12, -21.0),
+		Vector3(-14.0, 0.12, -10.0), Vector3(17.0, 0.12, -13.0),
+		Vector3(-18.0, 0.12, -25.0), Vector3(2.0, 0.12, -30.0)
+	]
+	for at in wood_positions:
+		var pickup := Node3D.new()
+		pickup.name = "GatherableBranch"
+		pickup.position = at
+		var branch := MeshInstance3D.new()
+		var branch_mesh := CylinderMesh.new()
+		branch_mesh.top_radius = 0.045
+		branch_mesh.bottom_radius = 0.065
+		branch_mesh.height = 1.15
+		branch.mesh = branch_mesh
+		branch.rotation.z = deg_to_rad(78.0)
+		branch.rotation.y = randf() * TAU
+		branch.material_override = _material("#79563a")
+		pickup.add_child(branch)
+		add_child(pickup)
+		gatherables.append({"node": pickup, "kind": "wood"})
+	var berry_positions := [
+		Vector3(-10.0, 0.0, -6.0), Vector3(14.0, 0.0, -8.0),
+		Vector3(-16.0, 0.0, -15.0), Vector3(19.0, 0.0, -23.0),
+		Vector3(-4.0, 0.0, -28.0)
+	]
+	for at in berry_positions:
+		var bush := Node3D.new()
+		bush.name = "GatherableBerries"
+		bush.position = at
+		for berry_index in range(5):
+			var berry := MeshInstance3D.new()
+			var berry_mesh := SphereMesh.new()
+			berry_mesh.radius = 0.11
+			berry_mesh.height = 0.2
+			berry.mesh = berry_mesh
+			berry.position = Vector3(cos(float(berry_index) * TAU / 5.0) * 0.22, 0.42 + sin(float(berry_index) * 1.7) * 0.12, sin(float(berry_index) * TAU / 5.0) * 0.22)
+			berry.material_override = _material("#9b3940")
+			bush.add_child(berry)
+		var leaves := MeshInstance3D.new()
+		var leaf_mesh := SphereMesh.new()
+		leaf_mesh.radius = 0.42
+		leaf_mesh.height = 0.46
+		leaves.mesh = leaf_mesh
+		leaves.position.y = 0.3
+		leaves.material_override = _material("#405d39")
+		bush.add_child(leaves)
+		add_child(bush)
+		gatherables.append({"node": bush, "kind": "berries"})
+
+func _collect_gatherable() -> void:
+	if nearby_gatherable.is_empty():
+		return
+	var pickup_node: Node3D = nearby_gatherable["node"]
+	var kind: String = nearby_gatherable["kind"]
+	if kind == "wood":
+		collected_wood += 1
+	else:
+		collected_berries += 1
+	gatherables.erase(nearby_gatherable)
+	nearby_gatherable = {}
+	pickup_node.queue_free()
+	if quest_stage == 1 and collected_wood >= 5:
+		quest_stage = 2
+		objective_label.text = "ТЕКУЩАЯ ЦЕЛЬ\nНайди 3 горсти ягод для припасов"
+	elif quest_stage == 2 and collected_berries >= 3:
+		quest_stage = 3
+		objective_label.text = "ТЕКУЩАЯ ЦЕЛЬ\nВернись к Мире у костра"
+	if status_label:
+		status_label.text = "СОБРАНО  ·  Дерево %d  ·  Ягоды %d" % [collected_wood, collected_berries]
+
 func _add_camp() -> void:
 	var cabin := Node3D.new()
 	cabin.position = Vector3(5, 0, -23)
@@ -948,11 +1042,20 @@ func _open_mira_dialogue() -> void:
 	dialogue_panel.visible = true
 	var label := dialogue_panel.get_node("DialogueText") as Label
 	if not mira_spoken:
-		label.text = "МИРА · ПУТНИЦА\nЭй! Ты меня слышишь? Я уже думала, что в этом лесу никого не осталось. Меня зовут Мира. Поможешь найти сухие ветки?"
-		objective_label.text = "ТЕКУЩАЯ ЦЕЛЬ\nСобери ресурсы вокруг лагеря"
+		label.text = "МИРА · ПУТНИЦА\nЭй! Ты меня слышишь? Я Мира. Нам нужно подготовиться к ночи. Принеси пять сухих веток — я займусь костром."
+		objective_label.text = "ТЕКУЩАЯ ЦЕЛЬ\nСобери 5 сухих веток в лесу"
 		mira_spoken = true
+		quest_stage = 1
+	elif quest_stage == 1:
+		label.text = "МИРА · ПУТНИЦА\nНам нужны ещё ветки для костра. Осмотри поляну и тропу рядом с лагерем."
+	elif quest_stage == 2:
+		label.text = "МИРА · ПУТНИЦА\nХорошо, ветки есть. Теперь найди три горсти ягод — пригодятся в дороге."
+	elif quest_stage == 3:
+		label.text = "МИРА · ПУТНИЦА\nОтлично. С этими припасами уже спокойнее. Возвращайся к костру, дальше решим, как провести ночь."
+		quest_stage = 4
+		objective_label.text = "ТЕКУЩАЯ ЦЕЛЬ\nПоговори с Мирой и подготовься к первой ночи"
 	else:
-		label.text = "МИРА · ПУТНИЦА\nСпасибо, что остановился. Ночь здесь кажется странной. Давай сначала укрепим лагерь, а потом поговорим о старой сторожке."
+		label.text = "МИРА · ПУТНИЦА\nСегодня мы сделали достаточно. Перед тем как стемнеет, осмотрим старую тропу за деревьями."
 	player.set_input_enabled(false)
 
 func _close_dialogue() -> void:
