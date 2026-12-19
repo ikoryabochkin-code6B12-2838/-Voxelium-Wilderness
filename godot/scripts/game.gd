@@ -191,8 +191,8 @@ func _make_mountain_mesh(seed_value: int, width: float, depth: float, peak_heigh
 			var local_x := (u - 0.5) * width
 			var ridge_profile := 0.0
 			for peak in peak_centers:
-				var dx := (u - peak.x) / 0.19
-				var dz := (v - peak.y) / 0.30
+				var dx: float = (u - peak.x) / 0.19
+				var dz: float = (v - peak.y) / 0.30
 				var peak_shape := exp(-(dx * dx * 1.35 + dz * dz * 0.72))
 				ridge_profile = maxf(ridge_profile, peak_shape)
 			var edge_fade := sin(PI * u) * sin(PI * v)
@@ -427,7 +427,7 @@ func _add_ferns(rng: RandomNumberGenerator) -> void:
 				var progress := float(leaflet_index + 1) / float(leaflets_per_frond + 1)
 				var radius := progress * 0.9 * fern_size
 				for side in [-1.0, 1.0]:
-					var leaf_angle := frond_angle + side * 0.82
+					var leaf_angle: float = frond_angle + side * 0.82
 					var position := Vector3(
 						fern_x + cos(frond_angle) * radius,
 						0.16 + sin(progress * PI * 0.72) * 0.42 * fern_size,
