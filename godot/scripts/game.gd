@@ -21,6 +21,10 @@ var collected_berries := 0
 var mira_spoken := false
 var time_of_day := 0.0
 var fire_light: OmniLight3D
+var fire_flames: Array[Node3D] = []
+var fire_audio: AudioStreamPlayer3D
+var fire_audio_playback: AudioStreamGeneratorPlayback
+var fire_audio_rng := RandomNumberGenerator.new()
 var mira_node: Node3D
 var mira_torso: MeshInstance3D
 var mira_left_arm: Node3D
@@ -35,7 +39,14 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	time_of_day += delta
 	if fire_light:
-		fire_light.light_energy = 2.8 + sin(time_of_day * 5.2) * 0.35
+		fire_light.light_energy = 2.5 + sin(time_of_day * 5.2) * 0.24 + sin(time_of_day * 8.7) * 0.12
+	for flame_index in range(fire_flames.size()):
+		var flame_node: Node3D = fire_flames[flame_index]
+		if is_instance_valid(flame_node):
+			var flicker := sin(time_of_day * (7.0 + float(flame_index)) + float(flame_index) * 1.7)
+			flame_node.scale.y = 0.88 + (flicker + 1.0) * 0.11
+			flame_node.rotation.y = sin(time_of_day * 4.0 + float(flame_index)) * 0.12
+	_update_fire_audio()
 	for tree_index in range(forest_trees.size()):
 		var tree: Node3D = forest_trees[tree_index]
 		if is_instance_valid(tree):
@@ -676,29 +687,148 @@ func _add_camp() -> void:
 	cabin.add_child(roof)
 	add_child(cabin)
 
+	# Stone fire ring and a dark ash bed.
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()
-	torus.inner_radius = 0.7
-	torus.outer_radius = 1.1
+	torus.inner_radius = 0.72
+	torus.outer_radius = 1.12
 	ring.mesh = torus
 	ring.position = Vector3(0, 0.16, -14)
 	ring.material_override = _material("#777568")
 	add_child(ring)
-	var flame := MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = 0.42
-	cone.height = 1.3
-	flame.mesh = cone
-	flame.position = Vector3(0, 0.72, -14)
-	flame.material_override = _emissive_material("#ff8b3d")
-	add_child(flame)
+	var ash := MeshInstance3D.new()
+	var ash_mesh := CylinderMesh.new()
+	ash_mesh.top_radius = 0.76
+	ash_mesh.bottom_radius = 0.82
+	ash_mesh.height = 0.10
+	ash.mesh = ash_mesh
+	ash.position = Vector3(0, 0.18, -14)
+	ash.material_override = _material("#211f1b")
+	add_child(ash)
+
+	# Three visibly charred split logs, arranged as a small campfire.
+	for log_index in range(3):
+		var angle := float(log_index) * TAU / 3.0 + 0.28
+		var log := MeshInstance3D.new()
+		var log_mesh := CylinderMesh.new()
+		log_mesh.top_radius = 0.105
+		log_mesh.bottom_radius = 0.13
+		log_mesh.height = 1.42
+		log_mesh.radial_segments = 9
+		log.mesh = log_mesh
+		log.position = Vector3(cos(angle) * 0.32, 0.28, -14.0 + sin(angle) * 0.32)
+		log.rotation = Vector3(0.0, -angle, deg_to_rad(76.0))
+		log.material_override = _material("#211914")
+		add_child(log)
+		# Exposed cut ends catch a little warm light.
+		var cut_end := MeshInstance3D.new()
+		var cut_mesh := CylinderMesh.new()
+		cut_mesh.top_radius = 0.105
+		cut_mesh.bottom_radius = 0.105
+		cut_mesh.height = 0.025
+		cut_end.mesh = cut_mesh
+		cut_end.position = log.position + Vector3(cos(angle) * 0.54, 0.0, sin(angle) * 0.54)
+		cut_end.rotation = log.rotation
+		cut_end.material_override = _material("#49372a")
+		add_child(cut_end)
+
+	# Layered flame tongues: dark orange outer body, orange mid-flame and hot core.
+	var flame_specs := [
+		{"position": Vector3(-0.16, 0.78, -14.0), "scale": Vector3(0.48, 1.18, 0.42), "color": "#c94b1e"},
+		{"position": Vector3(0.17, 0.72, -14.04), "scale": Vector3(0.38, 0.94, 0.34), "color": "#f07828"},
+		{"position": Vector3(0.0, 0.58, -13.82), "scale": Vector3(0.25, 0.72, 0.25), "color": "#ffb34b"}
+	]
+	for flame_spec in flame_specs:
+		var flame := MeshInstance3D.new()
+		var flame_mesh := SphereMesh.new()
+		flame_mesh.radius = 0.5
+		flame_mesh.height = 1.7
+		flame_mesh.radial_segments = 12
+		flame_mesh.rings = 8
+		flame.mesh = flame_mesh
+		flame.position = flame_spec.position
+		flame.scale = flame_spec.scale
+		flame.material_override = _emissive_material(flame_spec.color)
+		add_child(flame)
+		fire_flames.append(flame)
+
+	# Small ember points around the base.
+	for ember_index in range(12):
+		var ember := MeshInstance3D.new()
+		var ember_mesh := SphereMesh.new()
+		ember_mesh.radius = 0.035
+		ember_mesh.height = 0.07
+		ember.mesh = ember_mesh
+		var ember_angle := TAU * float(ember_index) / 12.0
+		ember.position = Vector3(cos(ember_angle) * 0.53, 0.25, -14.0 + sin(ember_angle) * 0.53)
+		ember.material_override = _emissive_material("#ff8a32")
+		add_child(ember)
+
+	# Lightweight sparks rising above the fire.
+	var sparks := GPUParticles3D.new()
+	sparks.name = "CampfireSparks"
+	sparks.position = Vector3(0, 0.58, -14)
+	sparks.amount = 28
+	sparks.lifetime = 1.8
+	sparks.explosiveness = 0.0
+	sparks.emitting = true
+	var particle_material := ParticleProcessMaterial.new()
+	particle_material.direction = Vector3(0.0, 1.0, 0.0)
+	particle_material.spread = 22.0
+	particle_material.initial_velocity_min = 0.25
+	particle_material.initial_velocity_max = 0.9
+	particle_material.gravity = Vector3(0.0, 0.12, 0.0)
+	particle_material.scale_min = 0.018
+	particle_material.scale_max = 0.045
+	particle_material.color = Color("#ff9a43")
+	sparks.process_material = particle_material
+	var spark_mesh := SphereMesh.new()
+	spark_mesh.radius = 0.035
+	spark_mesh.height = 0.07
+	sparks.draw_pass_1 = spark_mesh
+	add_child(sparks)
+
 	fire_light = OmniLight3D.new()
-	fire_light.position = Vector3(0, 1.5, -14)
-	fire_light.light_color = Color("#ff9a54")
-	fire_light.light_energy = 2.8
-	fire_light.omni_range = 12.0
+	fire_light.position = Vector3(0, 1.1, -14)
+	fire_light.light_color = Color("#ff9347")
+	fire_light.light_energy = 2.5
+	fire_light.omni_range = 13.0
+	fire_light.shadow_enabled = true
 	add_child(fire_light)
+
+	# Procedural, quiet crackle audio: no ripped game sound assets.
+	fire_audio_rng.randomize()
+	var generator := AudioStreamGenerator.new()
+	generator.mix_rate = 22050.0
+	generator.buffer_length = 0.35
+	fire_audio = AudioStreamPlayer3D.new()
+	fire_audio.name = "CampfireCrackle"
+	fire_audio.position = Vector3(0, 0.45, -14)
+	fire_audio.stream = generator
+	fire_audio.volume_db = -13.0
+	fire_audio.unit_size = 7.0
+	fire_audio.max_distance = 24.0
+	add_child(fire_audio)
+	fire_audio.play()
+	fire_audio_playback = fire_audio.get_stream_playback() as AudioStreamGeneratorPlayback
+
+
+func _update_fire_audio() -> void:
+	if fire_audio_playback == null:
+		return
+	var available := fire_audio_playback.get_frames_available()
+	if available <= 0:
+		return
+	var samples := PackedVector2Array()
+	for sample_index in range(available):
+		var value := 0.0
+		# Sparse, short impulses create a soft irregular wood-crackle texture.
+		if fire_audio_rng.randf() > 0.997:
+			value = fire_audio_rng.randf_range(-0.42, 0.42)
+		elif fire_audio_rng.randf() > 0.94:
+			value = fire_audio_rng.randf_range(-0.035, 0.035)
+		samples.append(Vector2(value, value * fire_audio_rng.randf_range(0.88, 1.12)))
+	fire_audio_playback.push_buffer(samples)
 
 
 func _add_mira() -> void:
