@@ -25,6 +25,7 @@ var mira_node: Node3D
 var mira_torso: MeshInstance3D
 var mira_left_arm: Node3D
 var mira_right_arm: Node3D
+var forest_trees: Array[Node3D] = []
 
 func _ready() -> void:
 	_build_world()
@@ -35,6 +36,12 @@ func _process(delta: float) -> void:
 	time_of_day += delta
 	if fire_light:
 		fire_light.light_energy = 2.8 + sin(time_of_day * 5.2) * 0.35
+	for tree_index in range(forest_trees.size()):
+		var tree: Node3D = forest_trees[tree_index]
+		if is_instance_valid(tree):
+			var phase := time_of_day * 0.48 + float(tree_index) * 0.73
+			tree.rotation.z = sin(phase) * 0.012 + sin(phase * 0.57) * 0.006
+			tree.rotation.x = cos(phase * 0.81) * 0.009
 	if mira_node and is_instance_valid(mira_node):
 		mira_node.rotation.y = sin(time_of_day * 0.42) * 0.035
 		mira_torso.scale.y = 1.0 + sin(time_of_day * 1.5) * 0.012
@@ -393,6 +400,7 @@ func _add_tree(at: Vector3, scale_value: float, bark_mat: Material, leaf_mats: A
 		crown.material_override = leaf_mats[rng.randi_range(0, leaf_mats.size() - 1)]
 		tree.add_child(crown)
 	add_child(tree)
+	forest_trees.append(tree)
 
 func _add_understory(rng: RandomNumberGenerator) -> void:
 	var grass_mesh := _make_grass_mesh()
@@ -738,6 +746,27 @@ func _add_mira() -> void:
 	for side in [-1.0, 1.0]:
 		_add_sphere_part(mira_node, "HairLock", Vector3(side * 0.21, 2.0, -0.015), Vector3(0.09, 0.25, 0.11), "#342a25")
 	_add_sphere_part(mira_node, "Nose", Vector3(0, 2.0, -0.235), Vector3(0.045, 0.055, 0.045), "#b9876d")
+
+	# Facial features: eyes, pupils, brows, ears and a subtle mouth.
+	var eye_white := _material("#eee4d2")
+	var iris_mat := _material("#71816d")
+	var pupil_mat := _material("#211d19")
+	for side in [-1.0, 1.0]:
+		var eye := _add_sphere_part(mira_node, "EyeWhite", Vector3(side * 0.092, 2.075, -0.211), Vector3(0.052, 0.034, 0.022), "#eee4d2")
+		eye.material_override = eye_white
+		var iris := _add_sphere_part(mira_node, "Iris", Vector3(side * 0.092, 2.073, -0.232), Vector3(0.022, 0.024, 0.012), "#71816d")
+		iris.material_override = iris_mat
+		var pupil := _add_sphere_part(mira_node, "Pupil", Vector3(side * 0.092, 2.073, -0.242), Vector3(0.010, 0.015, 0.008), "#211d19")
+		pupil.material_override = pupil_mat
+		var brow := _add_capsule_part(mira_node, "Eyebrow", Vector3(side * 0.092, 2.132, -0.218), 0.014, 0.09, "#392b25")
+		brow.rotation.z = deg_to_rad(-side * 8.0)
+		var ear := _add_sphere_part(mira_node, "Ear", Vector3(side * 0.247, 2.015, -0.005), Vector3(0.045, 0.075, 0.045), "#bd8d70")
+		ear.material_override = _material("#bd8d70")
+	_add_sphere_part(mira_node, "Mouth", Vector3(0, 1.925, -0.228), Vector3(0.052, 0.012, 0.012), "#80534a")
+	# Layered fringe and loose locks break the simple cap silhouette.
+	for strand_index in range(5):
+		var strand := _add_capsule_part(mira_node, "HairStrand", Vector3(-0.16 + float(strand_index) * 0.08, 2.19 - absf(float(strand_index)-2.0)*0.012, -0.12), 0.035, 0.22, "#2b211e")
+		strand.rotation.z = deg_to_rad(-12.0 + float(strand_index) * 6.0)
 
 	mira_left_arm = Node3D.new()
 	mira_left_arm.position = Vector3(-0.39, 1.55, 0)
