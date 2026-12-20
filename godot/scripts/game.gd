@@ -155,11 +155,7 @@ func _add_ground() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(220, 220)
 	mesh.mesh = plane
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("#40543a")
-	mat.roughness = 1.0
-	mat.vertex_color_use_as_albedo = false
-	mesh.material_override = mat
+	mesh.material_override = _make_ground_material()
 	ground.add_child(mesh)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -169,19 +165,142 @@ func _add_ground() -> void:
 	ground.add_child(shape)
 	add_child(ground)
 
+func _make_ground_material() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+float hash21(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float noise2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+		mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void fragment() {
+	vec2 p = UV * vec2(220.0, 220.0);
+	float broad = noise2(p * 0.045);
+	float medium = noise2(p * 0.34);
+	float fine = noise2(p * 2.8);
+	float flecks = smoothstep(0.76, 0.94, fine);
+	float damp = smoothstep(0.48, 0.78, broad) * 0.22;
+	vec3 soil = vec3(0.16, 0.19, 0.13);
+	vec3 moss = vec3(0.25, 0.31, 0.18);
+	vec3 earth = vec3(0.29, 0.25, 0.17);
+	vec3 ground = mix(soil, moss, smoothstep(0.28, 0.78, medium) * 0.68);
+	ground = mix(ground, earth, smoothstep(0.72, 0.92, broad) * 0.38);
+	ground += vec3(0.07, 0.065, 0.045) * flecks;
+	ground *= 0.82 + broad * 0.24;
+	ALBEDO = ground;
+	ROUGHNESS = mix(0.96, 0.72, damp);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	return mat
+
+
+func _make_water_material() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform vec4 deep_color : source_color = vec4(0.035, 0.105, 0.12, 1.0);
+uniform vec4 shallow_color : source_color = vec4(0.20, 0.34, 0.31, 1.0);
+varying vec3 water_world;
+void vertex() {
+	water_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float wave_a = sin(VERTEX.x * 0.48 + TIME * 0.85) * 0.035;
+	float wave_b = cos(VERTEX.z * 0.62 - TIME * 0.68) * 0.025;
+	float wave_c = sin((VERTEX.x + VERTEX.z) * 0.28 + TIME * 0.52) * 0.018;
+	VERTEX.y += wave_a + wave_b + wave_c;
+}
+void fragment() {
+	vec2 p = water_world.xz;
+	float ripple_a = sin(p.x * 1.6 + TIME * 1.1) * 0.5 + 0.5;
+	float ripple_b = cos(p.y * 1.9 - TIME * 0.8) * 0.5 + 0.5;
+	float ripple = ripple_a * ripple_b;
+	float depth_mix = clamp(0.34 + ripple * 0.12 + sin(p.x * 0.08 + p.y * 0.06) * 0.10, 0.0, 1.0);
+	ALBEDO = mix(deep_color.rgb, shallow_color.rgb, depth_mix);
+	ROUGHNESS = 0.16 + ripple * 0.10;
+	METALLIC = 0.18;
+	SPECULAR = 0.78;
+	NORMAL = normalize(vec3(sin(p.x * 1.7 + TIME) * 0.10, 1.0, cos(p.y * 1.5 - TIME) * 0.10));
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	return mat
+
+
+func _make_grass_material() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley;
+varying vec3 grass_world;
+void vertex() {
+	grass_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float height_weight = clamp(VERTEX.y / 0.58, 0.0, 1.0);
+	float breeze = sin(TIME * 1.35 + grass_world.x * 0.32 + grass_world.z * 0.21) * 0.10;
+	VERTEX.x += breeze * height_weight;
+	VERTEX.z += cos(TIME * 0.92 + grass_world.x * 0.17) * 0.055 * height_weight;
+}
+void fragment() {
+	float variation = sin(grass_world.x * 1.7 + grass_world.z * 1.3) * 0.10;
+	ALBEDO = vec3(0.27, 0.34, 0.16) * (0.90 + variation);
+	ROUGHNESS = 0.94;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	return mat
+
+
+func _make_rock_material(mossy: bool) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform bool mossy = false;
+varying vec3 rock_local;
+float hash31(vec3 p) {
+	p = fract(p * 0.1031);
+	p += dot(p, p.yzx + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+void vertex() {
+	rock_local = VERTEX;
+}
+void fragment() {
+	float grain = hash31(floor(rock_local * 19.0));
+	float height_mask = smoothstep(0.02, 0.45, rock_local.y);
+	vec3 stone_dark = vec3(0.19, 0.20, 0.18);
+	vec3 stone_light = vec3(0.39, 0.39, 0.34);
+	vec3 stone = mix(stone_dark, stone_light, grain * 0.62 + 0.12);
+	vec3 moss = vec3(0.16, 0.23, 0.12) * (0.78 + grain * 0.38);
+	ALBEDO = mossy ? mix(moss, stone, height_mask * 0.28) : stone;
+	ROUGHNESS = 0.96;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("mossy", mossy)
+	return mat
+
+
 func _add_water() -> void:
 	var water := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(48, 34)
+	plane.subdivide_width = 96
+	plane.subdivide_depth = 72
 	water.mesh = plane
 	water.position = Vector3(-24, 0.08, -48)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("#426b70")
-	mat.metallic = 0.22
-	mat.roughness = 0.19
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color.a = 0.9
-	water.material_override = mat
+	water.material_override = _make_water_material()
 	add_child(water)
 
 func _add_hills() -> void:
@@ -415,7 +534,7 @@ func _add_tree(at: Vector3, scale_value: float, bark_mat: Material, leaf_mats: A
 
 func _add_understory(rng: RandomNumberGenerator) -> void:
 	var grass_mesh := _make_grass_mesh()
-	var grass_mat := _material("#71804c")
+	var grass_mat := _make_grass_material()
 	var grass_multi := MultiMesh.new()
 	grass_multi.transform_format = MultiMesh.TRANSFORM_3D
 	grass_multi.mesh = grass_mesh
@@ -431,8 +550,8 @@ func _add_understory(rng: RandomNumberGenerator) -> void:
 	add_child(grass_instance)
 
 	_add_ferns(rng)
-	var rock_mat := _material("#62645a")
-	var moss_mat := _material("#465c3d")
+	var rock_mat := _make_rock_material(false)
+	var moss_mat := _make_rock_material(true)
 	for i in range(75):
 		var rock := MeshInstance3D.new()
 		var rock_mesh := SphereMesh.new()
